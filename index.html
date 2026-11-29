@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f1115" />
-  <title>🎧 사운드 귀 훈련 · EQ · 컴프 · 절대음감 · 데시벨</title>
+  <title>🎧 사운드 귀 훈련 · EQ · 컴프 · 절대음감 · 데시벨 · 패닝</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -23,6 +23,8 @@
       --pitch-glow: rgba(178, 132, 255, 0.3);
       --db-on: #45d8ff;
       --db-glow: rgba(69, 216, 255, 0.28);
+      --pan-on: #f472b6;
+      --pan-glow: rgba(244, 114, 182, 0.28);
       --good: #2ecc71;
       --bad: #ff5c6c;
     }
@@ -85,8 +87,12 @@
 
     .tabs {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 6px;
+    }
+    /* 6개 탭 — 좁은 모바일 폭에서는 3열 × 2행으로 깔끔하게 */
+    @media (max-width: 560px) {
+      .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     .tab {
       padding: 11px 5px;
@@ -119,6 +125,7 @@
     #tabChallenge.active { border-color: rgba(255, 214, 92, 0.6); box-shadow: 0 4px 16px rgba(255, 214, 92, 0.2); }
     #tabPitch.active { border-color: rgba(178, 132, 255, 0.65); box-shadow: 0 4px 16px var(--pitch-glow); }
     #tabDb.active { border-color: rgba(69, 216, 255, 0.6); box-shadow: 0 4px 16px var(--db-glow); }
+    #tabPan.active { border-color: rgba(244, 114, 182, 0.6); box-shadow: 0 4px 16px var(--pan-glow); }
     .tab.locked { opacity: 0.4; pointer-events: none; }
 
     /* ── 절대음감 · 피아노 건반 ── */
@@ -363,6 +370,12 @@
       border-color: var(--db-on);
       box-shadow: 0 4px 14px var(--db-glow);
     }
+    .btn-ab.pan-active {
+      background: var(--pan-on);
+      color: #3c0b24;
+      border-color: var(--pan-on);
+      box-shadow: 0 4px 14px var(--pan-glow);
+    }
 
     .btn-next {
       padding: 13px 16px;
@@ -578,6 +591,87 @@
       gap: 6px;
       font-variant-numeric: tabular-nums;
     }
+    /* ── 패닝(PAN) 모드 ── */
+    .pan-note {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .pan-note b { color: var(--pan-on); font-weight: 700; }
+    .pan-bar { margin-bottom: 14px; }
+    .pan-bar-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .pan-bar-head b { color: var(--text); font-weight: 600; }
+    .pan-bar-head b.ok { color: var(--good); }
+    .pan-bar-head b.bad { color: var(--bad); }
+    .pan-track {
+      position: relative;
+      height: 14px;
+      border-radius: 7px;
+      background: linear-gradient(90deg, #222836 0%, #3b4559 50%, #222836 100%);
+      border: 1px solid var(--border);
+    }
+    .pan-track::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: -4px;
+      bottom: -4px;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.18);
+    }
+    .pan-mark {
+      position: absolute;
+      top: 50%;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(0.6);
+      opacity: 0;
+      transition: left 0.28s ease, opacity 0.2s ease, transform 0.2s ease;
+    }
+    .pan-mark.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .pan-mark.correct {
+      background: var(--good);
+      box-shadow: 0 0 0 2px #0f1115, 0 0 12px rgba(46, 204, 113, 0.65);
+    }
+    .pan-mark.picked {
+      width: 10px;
+      height: 10px;
+      background: var(--bad);
+      box-shadow: 0 0 0 2px #0f1115, 0 0 10px rgba(255, 92, 108, 0.6);
+    }
+    .pan-labels {
+      display: flex;
+      justify-content: space-between;
+      gap: 2px;
+      margin-top: 6px;
+      font-size: 0.6rem;
+      color: #5b6577;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+    }
+    .pan-labels span.on { color: var(--pan-on); font-weight: 800; }
+    .pan-answer { font-variant-numeric: tabular-nums; }
+    .pan-live {
+      margin-top: 12px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
     /* ── 챌린지 · 랭킹 ── */
     .ch-banner {
       position: sticky;
@@ -709,8 +803,8 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>🎧 사운드 귀 훈련 <span class="h1-sub">EQ · 컴프 · 절대음감 · dB</span></h1>
-        <div class="sub">핑크 노이즈 · 내장 트랙 · 내 음원으로 듣고 맞히기 · 피아노로 음 찾기 · 레벨 차이 맞히기</div>
+        <h1>🎧 사운드 귀 훈련 <span class="h1-sub">EQ · 컴프 · 절대음감 · dB · 패닝</span></h1>
+        <div class="sub">핑크 노이즈 · 내장 트랙 · 내 음원으로 듣고 맞히기 · 피아노로 음 찾기 · 레벨 차이 맞히기 · 좌우 위치 맞히기</div>
       </div>
       <span class="badge">이어폰/헤드폰 권장</span>
     </header>
@@ -720,6 +814,7 @@
       <button class="tab" id="tabComp" data-mode="comp">🎚️ 컴프레서 훈련<span class="tab-sub">COMPRESSOR</span></button>
       <button class="tab" id="tabPitch" data-mode="pitch">🎹 절대음감<span class="tab-sub">PITCH</span></button>
       <button class="tab" id="tabDb" data-mode="db">🔊 데시벨 (dB)<span class="tab-sub">LEVEL</span></button>
+      <button class="tab" id="tabPan" data-mode="pan">↔️ 패닝 (PAN)<span class="tab-sub">STEREO</span></button>
       <button class="tab" id="tabChallenge" data-mode="challenge">🏆 10문제 챌린지<span class="tab-sub">RANKING</span></button>
     </nav>
 
@@ -1006,13 +1101,74 @@
       </section>
     </section>
 
+    <!-- ══════════ 패닝 (PAN) ══════════ -->
+    <section id="panelPan" class="panel-hidden">
+      <section class="stats">
+        <div class="stat-box">
+          <div class="stat-label">정답률</div>
+          <div class="stat-val" id="panAcc">0%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">연속 정답</div>
+          <div class="stat-val" id="panStreak">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">푼 문제</div>
+          <div class="stat-val" id="panTotal">0</div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <label class="field">난이도 (패닝 단계)
+          <select id="panLevel">
+            <option value="basic" selected>기본 (5단계 · L100 ~ R100)</option>
+            <option value="mid">중급 (7단계 · L25 / R25 추가)</option>
+            <option value="adv">고급 (7단계 · 미세 패닝 L15 ~ R15)</option>
+          </select>
+        </label>
+        <div class="pan-note">
+          <b>A</b>는 센터(C)에 놓인 소리, <b>B</b>는 출제된 위치로 옮긴 소리입니다. A/B를 오가며 좌우 어느 쪽으로
+          얼마나 치우쳤는지 골라보세요. 위치 차이는 페이더처럼 부드럽게 이동하니 전환할 때 딱딱 끊기지 않습니다.
+          <b>이어폰/헤드폰</b>으로 들어야 정확히 들립니다(스피커는 좌우가 섞여 들립니다).
+        </div>
+      </section>
+
+      <div class="feedback neutral" id="panFeedback" style="margin-top:12px">
+        <span id="panFeedbackText">재생을 누르고 A/B를 오가며 좌우 위치를 골라보세요.</span>
+      </div>
+
+      <section class="card" style="margin-top:12px">
+        <div class="pan-bar">
+          <div class="pan-bar-head">
+            <span>위치 표시</span>
+            <b id="panBarRead">정답을 고르면 표시됩니다</b>
+          </div>
+          <div class="pan-track" id="panTrack">
+            <div class="pan-mark correct" id="panMarkCorrect"></div>
+            <div class="pan-mark picked" id="panMarkPicked"></div>
+          </div>
+          <div class="pan-labels" id="panLabels"></div>
+        </div>
+        <div class="answer-grid" id="panAnswers"></div>
+        <div class="pan-live" id="panLive">듣기: A · 센터</div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <div class="history-header">
+          <span>위치별 정답률 기록</span>
+          <button class="btn-reset" id="btnPanReset">기록 초기화</button>
+        </div>
+        <div class="weak-list" id="panWeakList"></div>
+      </section>
+    </section>
+
     <!-- ══════════ 챌린지 · 랭킹 ══════════ -->
     <section id="panelChallenge" class="panel-hidden">
       <section class="card">
         <div class="ch-title">🏆 10문제 챌린지</div>
         <div class="ch-desc">
           닉네임을 넣고 모드를 고른 뒤 시작하세요. 10문제를 연속으로 풀면 점수(정답 수 · 정답률 · 최고 연속 정답)가
-          구글 시트 랭킹판에 자동 등록되고, 아래 실시간 TOP 10 에 바로 올라갑니다. (절대음감·데시벨은 지금 설정된 난이도로 출제)
+          구글 시트 랭킹판에 자동 등록되고, 아래 실시간 TOP 10 에 바로 올라갑니다. (절대음감·데시벨·패닝은 지금 설정된 난이도로 출제)
         </div>
         <div class="controls-row two">
           <label class="field">닉네임
@@ -1024,6 +1180,7 @@
               <option value="comp">🎚️ 컴프레서 (COMP)</option>
               <option value="pitch">🎹 절대음감 (PITCH)</option>
               <option value="db">🔊 데시벨 (dB)</option>
+              <option value="pan">↔️ 패닝 (PAN)</option>
             </select>
           </label>
         </div>
@@ -1041,6 +1198,7 @@
               <option value="comp">COMP</option>
               <option value="pitch">절대음감</option>
               <option value="db">데시벨</option>
+              <option value="pan">패닝</option>
             </select>
             <button class="btn-reset" id="chRefresh">새로고침</button>
           </div>
@@ -1077,6 +1235,7 @@
     const COMP_STORAGE = "comp_trainer_stats_v1";
     const PITCH_STORAGE = "pitch_trainer_stats_v1";
     const DB_STORAGE = "db_trainer_stats_v1";
+    const PAN_STORAGE = "pan_trainer_stats_v1";
 
     /* ── 데시벨(dB) 레벨 차이 훈련 ── */
     const DB_HEADROOM_DB = -7;   // A(기준)에 두는 헤드룸 — -6~+6 dB가 리미터에 걸리지 않는다
@@ -1085,8 +1244,31 @@
       mid: [-6, -3, -1, 1, 3, 6],
       adv: [-3, -1, -0.5, 0.5, 1, 3]
     };
-    const MODE_LABELS = { eq: "주파수", comp: "컴프레서", pitch: "절대음감", db: "데시벨" };
-    const MODE_LABELS_FULL = { eq: "주파수(EQ)", comp: "컴프레서(COMP)", pitch: "절대음감(PITCH)", db: "데시벨(dB)" };
+    const MODE_LABELS = { eq: "주파수", comp: "컴프레서", pitch: "절대음감", db: "데시벨", pan: "패닝" };
+    const MODE_LABELS_FULL = { eq: "주파수(EQ)", comp: "컴프레서(COMP)", pitch: "절대음감(PITCH)", db: "데시벨(dB)", pan: "패닝(PAN)" };
+
+    /* ── 패닝(PAN) 스테레오 위치 훈련 ──
+       pan 값: -1(맨 왼쪽 L100) ~ 0(센터 C) ~ +1(맨 오른쪽 R100) */
+    const PAN_STEPS = {
+      basic: [-1, -0.5, 0, 0.5, 1],              // L100 · L50 · C · R50 · R100
+      mid:   [-1, -0.5, -0.25, 0, 0.25, 0.5, 1], // L100 · L50 · L25 · C · R25 · R50 · R100
+      adv:   [-0.6, -0.3, -0.15, 0, 0.15, 0.3, 0.6] // L60 · L30 · L15 · C · R15 · R30 · R60
+    };
+    const PAN_SMOOTH = 0.02;   // A/B 전환 시 setTargetAtTime 시상수 — 클릭/팝 없이 부드럽게
+
+    function panLabel(p) {
+      if (!isFinite(p)) return "—";
+      if (Math.abs(p) < 1e-9) return "C";
+      return (p < 0 ? "L" : "R") + Math.round(Math.abs(p) * 100);
+    }
+    function panDesc(p) {
+      if (Math.abs(p) < 1e-9) return "센터 (C)";
+      return panLabel(p) + " · " + (p < 0 ? "왼쪽" : "오른쪽") + " " + Math.round(Math.abs(p) * 100) + "%";
+    }
+    function panLeftPct(p) {
+      const pct = ((Math.max(-1, Math.min(1, p)) + 1) / 2) * 100;
+      return Math.max(2.2, Math.min(97.8, pct));
+    }
 
     /* ── 절대음감 피아노 ── */
     const A4_HZ = 440;
@@ -1154,7 +1336,11 @@
     let masterGain = null;
     let limiter = null;
     let dbGain = null;      // 데시벨 모드 레벨 게인(헤드룸 + ±dB)
+    let panNode = null;     // 스테레오 패너 (패닝 모드)
     let outProbe = null;    // 최종 출력 RMS 측정(검증·디버그용)
+    let outSplitter = null; // 최종 출력 좌/우 분리(검증·디버그용)
+    let analyserL = null;
+    let analyserR = null;
 
     let pinkBuffer = null;
     let loopBuffer = null;
@@ -1187,6 +1373,13 @@
     let dbSide = "A";        // 'A' 기준 | 'B' 변화
     let dbAnswered = false;
     let dbStats = loadJSON(DB_STORAGE, { total: 0, correct: 0, streak: 0, byDelta: {} });
+
+    // PAN 상태
+    let panQ = null;         // { pan }
+    let panSide = "A";       // 'A' 센터 | 'B' 출제 위치
+    let panAnswered = false;
+    let panPicked = null;    // 사용자가 고른 pan 값
+    let panStats = loadJSON(PAN_STORAGE, { total: 0, correct: 0, streak: 0, byPan: {} });
 
     // meter
     let rafId = null;
@@ -1227,7 +1420,7 @@
     /* ══════════════════════════════════════════════
        오디오 그래프
        source → eq → preGain → inAnalyser → comp → outAnalyser → makeup → compBus ┐
-                          └──────────────────────────────────────── dryBus ───────┴→ master → limiter → out
+                          └──────────────────────────────────────── dryBus ───────┴→ dbGain → pan → master → limiter → out
     ══════════════════════════════════════════════ */
     function getMasterLevel() {
       return parseFloat($("volSlider").value) * 1.1;
@@ -1273,6 +1466,14 @@
       // 데시벨 모드 전용 레벨 게인 — 컴프/드라이 두 경로가 모두 여기를 지난다
       dbGain = ctx.createGain(); dbGain.gain.value = 1;
 
+      // 패닝 모드 전용 스테레오 패너 — 다른 모드에서는 항상 센터(0)
+      if (typeof ctx.createStereoPanner === "function") {
+        panNode = ctx.createStereoPanner();
+        panNode.pan.value = 0;
+      } else {
+        panNode = null;
+      }
+
       masterGain = ctx.createGain(); masterGain.gain.value = getMasterLevel();
 
       pianoBus = ctx.createGain(); pianoBus.gain.value = 1;
@@ -1289,6 +1490,14 @@
       outProbe.fftSize = 2048;
       outProbe.smoothingTimeConstant = 0;
 
+      outSplitter = ctx.createChannelSplitter(2);
+      analyserL = ctx.createAnalyser();
+      analyserL.fftSize = 2048;
+      analyserL.smoothingTimeConstant = 0;
+      analyserR = ctx.createAnalyser();
+      analyserR.fftSize = 2048;
+      analyserR.smoothingTimeConstant = 0;
+
       eqNode.connect(preGain);
       preGain.connect(inAnalyser);
       inAnalyser.connect(compNode);
@@ -1300,10 +1509,14 @@
       eqNode.connect(dryBus);
       dryBus.connect(dbGain);
 
-      dbGain.connect(masterGain);
+      dbGain.connect(panNode || masterGain);
+      if (panNode) panNode.connect(masterGain);
       masterGain.connect(limiter);
       limiter.connect(ctx.destination);
       limiter.connect(outProbe);   // 리미터 통과 후 실제 출력을 측정
+      limiter.connect(outSplitter);
+      outSplitter.connect(analyserL, 0);
+      outSplitter.connect(analyserR, 1);
 
       applyFilters();
       applyRouting();
@@ -1646,6 +1859,18 @@
       if (!ctx || !dbGain) return;
       const g = Math.pow(10, dbGainDb() / 20);
       dbGain.gain.setTargetAtTime(g, ctx.currentTime, 0.02);
+    }
+
+    /* 패닝 모드 위치: A = 센터(0) · B = 출제된 패닝 위치
+       패닝 모드가 아니면(eq·comp·pitch·db) 항상 0(센터)으로 고정한다 */
+    function panTargetValue() {
+      if (S.mode !== "pan") return 0;
+      return (panSide === "B" && panQ) ? panQ.pan : 0;
+    }
+
+    function applyPan() {
+      if (!ctx || !panNode) return;
+      panNode.pan.setTargetAtTime(panTargetValue(), ctx.currentTime, PAN_SMOOTH);
     }
 
     function applyCompParams() {
@@ -2433,6 +2658,180 @@
     }
 
     /* ══════════════════════════════════════════════
+       패닝(PAN) 스테레오 위치 훈련
+       A = 센터(0) · B = 출제된 위치 (-1.0 맨왼쪽 ~ +1.0 맨오른쪽)
+    ══════════════════════════════════════════════ */
+    function panStepList() {
+      return PAN_STEPS[$("panLevel").value] || PAN_STEPS.basic;
+    }
+
+    function newPanQuestion() {
+      initAudio();
+      const list = panStepList();
+      let p = pick(list);
+      if (panQ && list.length > 1 && p === panQ.pan) {
+        p = list[(list.indexOf(p) + 1) % list.length];
+      }
+      panQ = { pan: p };
+      panAnswered = false;
+      panPicked = null;
+      panSide = "A";
+      applyPan();
+      updateABBtn();
+      renderPanAnswers();
+      renderPanBar();
+      updatePanLive();
+      setPanFeedback("neutral", "새 문제 — A(센터)와 B를 오가며 좌우 위치를 골라보세요.");
+    }
+
+    function renderPanLabels() {
+      const wrap = $("panLabels");
+      wrap.innerHTML = "";
+      panStepList().forEach(function (p) {
+        const s = document.createElement("span");
+        s.textContent = panLabel(p);
+        wrap.appendChild(s);
+      });
+    }
+
+    function renderPanAnswers() {
+      const grid = $("panAnswers");
+      grid.innerHTML = "";
+      panStepList().slice().sort(function (a, b) { return a - b; }).forEach(function (p) {
+        const btn = document.createElement("button");
+        btn.className = "answer-btn pan-answer";
+        btn.dataset.pan = p;
+        btn.textContent = panLabel(p);
+        btn.addEventListener("click", function () { handlePanAnswer(p, btn); });
+        grid.appendChild(btn);
+      });
+      renderPanLabels();
+    }
+
+    /* 정답 확인 후 L100 ──●── R100 위치 표시 바 */
+    function renderPanBar() {
+      const markOk = $("panMarkCorrect");
+      const markPk = $("panMarkPicked");
+      const read = $("panBarRead");
+      const targetLabel = (panQ && panAnswered) ? panLabel(panQ.pan) : null;
+      $("panLabels").querySelectorAll("span").forEach(function (s) {
+        s.classList.toggle("on", !!targetLabel && s.textContent === targetLabel);
+      });
+
+      if (!panQ || !panAnswered) {
+        markOk.classList.remove("show");
+        markPk.classList.remove("show");
+        read.textContent = "정답을 고르면 표시됩니다";
+        read.className = "";
+        return;
+      }
+
+      const target = panQ.pan;
+      const hit = panPicked != null && Math.abs(panPicked - target) < 1e-9;
+      markOk.style.left = panLeftPct(target) + "%";
+      markOk.classList.add("show");
+      read.textContent = hit ? ("정답 " + targetLabel) : ("정답은 " + targetLabel);
+      read.className = hit ? "ok" : "bad";
+
+      if (panPicked != null && !hit) {
+        markPk.style.left = panLeftPct(panPicked) + "%";
+        markPk.classList.add("show");
+      } else {
+        markPk.classList.remove("show");
+      }
+    }
+
+    function updatePanLive() {
+      const el = $("panLive");
+      if (!el) return;
+      if (panAnswered) {
+        el.textContent = "정답 확인 · B에서 정답 위치를 들을 수 있습니다";
+      } else {
+        el.textContent = (panSide === "B") ? "듣기: B · 출제 위치" : "듣기: A · 센터 (C)";
+      }
+    }
+
+    function handlePanAnswer(p, btn) {
+      if (!S.isPlaying) startPlayback();
+      if (panAnswered || !panQ) return;
+      panAnswered = true;
+      panPicked = p;
+
+      const target = panQ.pan;
+      const key = String(target);
+      const ok = Math.abs(p - target) < 1e-9;
+
+      if (!panStats.byPan[key]) panStats.byPan[key] = { ok: 0, total: 0 };
+      panStats.byPan[key].total += 1;
+      panStats.total += 1;
+
+      document.querySelectorAll("#panAnswers .answer-btn").forEach(function (b) {
+        b.disabled = true;
+        if (Math.abs(parseFloat(b.dataset.pan) - target) < 1e-9) b.classList.add("correct");
+      });
+
+      if (ok) {
+        panStats.correct += 1;
+        panStats.streak += 1;
+        panStats.byPan[key].ok += 1;
+      } else {
+        panStats.streak = 0;
+        if (btn) btn.classList.add("wrong");
+      }
+
+      saveJSON(PAN_STORAGE, panStats);
+      renderPanStats();
+
+      // 정답 위치를 바로 들을 수 있게 B로 넘긴다
+      panSide = "B";
+      applyPan();
+      updateABBtn();
+      updatePanLive();
+      renderPanBar();
+
+      if (ok) {
+        setPanFeedback("good", "정답! B는 " + panDesc(target) + " — 위치 표시 바에서 확인하세요.");
+      } else {
+        setPanFeedback("bad", "오답 — 고른 위치: " + panLabel(p) + " / 정답: " + panDesc(target));
+      }
+      if (CH.active) chOnAnswer(ok);
+    }
+
+    function setPanFeedback(type, msg) {
+      const el = $("panFeedback");
+      el.className = "feedback" + (type ? " " + type : "");
+      $("panFeedbackText").textContent = msg;
+    }
+
+    function renderPanStats() {
+      const acc = panStats.total ? Math.round((panStats.correct / panStats.total) * 100) : 0;
+      $("panAcc").textContent = acc + "%";
+      $("panStreak").textContent = panStats.streak;
+      $("panTotal").textContent = panStats.total;
+
+      const list = $("panWeakList");
+      list.innerHTML = "";
+      const keys = Object.keys(panStats.byPan || {})
+        .map(function (k) { return parseFloat(k); })
+        .filter(function (n) { return isFinite(n); })
+        .sort(function (a, b) { return a - b; });
+
+      if (!keys.length) {
+        list.innerHTML = '<span style="color:var(--muted);font-size:0.8rem;">아직 기록이 없습니다.</span>';
+        return;
+      }
+      keys.forEach(function (p) {
+        const v = panStats.byPan[String(p)] || { ok: 0, total: 0 };
+        const pct = v.total ? Math.round((v.ok / v.total) * 100) : 0;
+        const div = document.createElement("div");
+        div.className = "weak-item";
+        div.innerHTML = "<span>" + panLabel(p) + "</span><span style=\"color:" +
+          (pct < 60 ? "var(--bad)" : "var(--good)") + "\">" + pct + "% (" + (v.ok || 0) + "/" + (v.total || 0) + ")</span>";
+        list.appendChild(div);
+      });
+    }
+
+    /* ══════════════════════════════════════════════
        챌린지 · 랭킹 (Google Sheets + Apps Script 웹 앱)
     ══════════════════════════════════════════════ */
     const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzhRdgiAXsVBChLkJWva9AjlAOL1e4eWgS3RHwHHEr9IsvyUELu-DY_fqpqcf-irhIBXg/exec";
@@ -2449,6 +2848,7 @@
       if (v === "comp") return "comp";
       if (v === "pitch") return "pitch";
       if (v === "db") return "db";
+      if (v === "pan") return "pan";
       return "eq";
     }
 
@@ -2464,7 +2864,7 @@
     }
 
     function chSetLock(locked) {
-      ["bandMode", "dirMode", "gainMode", "compType", "compLevel", "pitchScale", "pitchOctave", "dbLevel"].forEach(function (id) {
+      ["bandMode", "dirMode", "gainMode", "compType", "compLevel", "pitchScale", "pitchOctave", "dbLevel", "panLevel"].forEach(function (id) {
         $(id).disabled = locked;
       });
       $("chName").disabled = locked;
@@ -2508,6 +2908,7 @@
       if (CH.mode === "eq") newEqQuestion();
       else if (CH.mode === "pitch") { newPitchQuestion(true); updatePitchHint(); }
       else if (CH.mode === "db") newDbQuestion();
+      else if (CH.mode === "pan") newPanQuestion();
       else newCompQuestion();
       if (CH.mode !== "pitch" && !S.isPlaying) startPlayback();
     }
@@ -2540,6 +2941,7 @@
         else if (CH.mode === "eq") newEqQuestion();
         else if (CH.mode === "pitch") newPitchQuestion(true);
         else if (CH.mode === "db") newDbQuestion();
+        else if (CH.mode === "pan") newPanQuestion();
         else newCompQuestion();
       }, CH.index >= CH_SIZE ? 900 : 1100);
     }
@@ -2642,13 +3044,16 @@
 
     function updateABBtn() {
       const b = $("btnAB");
-      b.classList.remove("eq-active", "comp-active", "db-active");
+      b.classList.remove("eq-active", "comp-active", "db-active", "pan-active");
       if (S.mode === "eq") {
         b.textContent = eqEnabled ? "EQ: ON" : "BYPASS (원음)";
         if (eqEnabled) b.classList.add("eq-active");
       } else if (S.mode === "db") {
         b.textContent = (dbSide === "A") ? "듣기: A · 기준" : "듣기: B · 변화";
         if (dbSide === "B") b.classList.add("db-active");
+      } else if (S.mode === "pan") {
+        b.textContent = (panSide === "A") ? "듣기: A · 센터" : "듣기: B · 출제 위치";
+        if (panSide === "B") b.classList.add("pan-active");
       } else {
         if (compQ && compQ.type === "presence") {
           b.textContent = "듣기: " + currentSideLabel();
@@ -2663,6 +3068,12 @@
       if (S.mode === "eq") {
         eqEnabled = !eqEnabled;
         applyFilters();
+      } else if (S.mode === "pan") {
+        if (!panQ) newPanQuestion();
+        panSide = (panSide === "A") ? "B" : "A";
+        applyPan();
+        updatePanLive();
+        if (!S.isPlaying) startPlayback();
       } else if (S.mode === "db") {
         if (!dbQ) newDbQuestion();
         dbSide = (dbSide === "A") ? "B" : "A";
@@ -2683,11 +3094,13 @@
       $("tabComp").classList.toggle("active", mode === "comp");
       $("tabPitch").classList.toggle("active", mode === "pitch");
       $("tabDb").classList.toggle("active", mode === "db");
+      $("tabPan").classList.toggle("active", mode === "pan");
       $("tabChallenge").classList.toggle("active", mode === "challenge");
       $("panelEq").classList.toggle("panel-hidden", mode !== "eq");
       $("panelComp").classList.toggle("panel-hidden", mode !== "comp");
       $("panelPitch").classList.toggle("panel-hidden", mode !== "pitch");
       $("panelDb").classList.toggle("panel-hidden", mode !== "db");
+      $("panelPan").classList.toggle("panel-hidden", mode !== "pan");
       $("panelChallenge").classList.toggle("panel-hidden", mode !== "challenge");
       $("stageCard").classList.toggle("panel-hidden", mode === "challenge");
       $("sourceRow").classList.toggle("panel-hidden", mode === "pitch");
@@ -2716,10 +3129,16 @@
         else { applyDbGain(); renderDbAnswers(); }
         renderDbStats();
       }
+      if (mode === "pan") {
+        if (!panQ || panAnswered) newPanQuestion();
+        else { applyPan(); renderPanAnswers(); renderPanBar(); updatePanLive(); }
+        renderPanStats();
+      }
       if (mode === "challenge") chLoad();
       applyFilters();
       applyRouting();
       applyDbGain();
+      applyPan();
       updateABBtn();
       updateMeter();
       updateSourceNote();
@@ -2824,6 +3243,7 @@
       if (S.mode === "eq") newEqQuestion();
       else if (S.mode === "pitch") newPitchQuestion(true);
       else if (S.mode === "db") newDbQuestion();
+      else if (S.mode === "pan") newPanQuestion();
       else newCompQuestion();
       if (!S.isPlaying && S.mode !== "pitch") startPlayback();
     });
@@ -2876,6 +3296,7 @@
     $("tabComp").addEventListener("click", function () { setMode("comp"); });
     $("tabPitch").addEventListener("click", function () { setMode("pitch"); });
     $("tabDb").addEventListener("click", function () { setMode("db"); });
+    $("tabPan").addEventListener("click", function () { setMode("pan"); });
     $("tabChallenge").addEventListener("click", function () { if (!CH.active) setMode("challenge"); });
 
     $("btnPitchPlay").addEventListener("click", function () {
@@ -2906,6 +3327,15 @@
     });
 
     $("dbLevel").addEventListener("change", function () { newDbQuestion(); });
+
+    $("panLevel").addEventListener("change", function () { newPanQuestion(); });
+
+    $("btnPanReset").addEventListener("click", function () {
+      panStats = { total: 0, correct: 0, streak: 0, byPan: {} };
+      saveJSON(PAN_STORAGE, panStats);
+      renderPanStats();
+      setPanFeedback("neutral", "위치별 정답률 기록을 초기화했습니다.");
+    });
 
     $("btnDbReset").addEventListener("click", function () {
       dbStats = { total: 0, correct: 0, streak: 0, byDelta: {} };
@@ -2958,6 +3388,10 @@
     renderPitchStats();
     renderDbStats();
     renderDbAnswers();
+    renderPanAnswers();
+    renderPanStats();
+    renderPanBar();
+    updatePanLive();
     newEqQuestion();
     updateABBtn();
     updateSourceNote();
@@ -2975,14 +3409,61 @@
       for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
       return Math.sqrt(sum / buf.length);
     }
+
+    /* 좌/우 채널 각각의 RMS를 ms 동안 평균해 돌려준다 (패닝 검증용) */
+    function probeLr(ms) {
+      return new Promise(function (resolve) {
+        if (!analyserL || !analyserR) { resolve(null); return; }
+        const dur = Math.max(150, ms || 1000);
+        const t0 = performance.now();
+        const bl = new Float32Array(analyserL.fftSize);
+        const br = new Float32Array(analyserR.fftSize);
+        let sumL = 0, sumR = 0, n = 0;
+        const tick = function () {
+          analyserL.getFloatTimeDomainData(bl);
+          analyserR.getFloatTimeDomainData(br);
+          let a = 0, b = 0;
+          for (let i = 0; i < bl.length; i++) { a += bl[i] * bl[i]; b += br[i] * br[i]; }
+          sumL += Math.sqrt(a / bl.length);
+          sumR += Math.sqrt(b / br.length);
+          n++;
+          if (performance.now() - t0 >= dur) {
+            const L = sumL / n, R = sumR / n;
+            resolve({
+              l: L, r: R,
+              lDb: 20 * Math.log10(L + 1e-12),
+              rDb: 20 * Math.log10(R + 1e-12),
+              diff: 20 * Math.log10((L + 1e-12) / (R + 1e-12)),
+              frames: n
+            });
+          } else {
+            requestAnimationFrame(tick);
+          }
+        };
+        tick();
+      });
+    }
     window.__trainerProbe = {
       outRms: probeRms,
       outDb: function () { return 20 * Math.log10(probeRms() + 1e-12); },
+      lr: probeLr,
+      pan: function () {
+        return {
+          target: panTargetValue(),
+          q: panQ ? panQ.pan : null,
+          side: panSide,
+          answered: panAnswered,
+          panner: panNode ? panNode.pan.value : null
+        };
+      },
       state: function () {
         return {
           mode: S.mode,
           side: dbSide,
           delta: dbQ ? dbQ.delta : null,
+          panSide: panSide,
+          pan: panQ ? panQ.pan : null,
+          panAnswered: panAnswered,
           playing: S.isPlaying,
           challenge: CH.active
         };
