@@ -2632,7 +2632,7 @@
       }
     }
 
-    function trRenderTrack(sampleRate, seconds, build) {
+    function trRenderTrack(sampleRate, seconds, build, trimDb) {
       const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       const off = new Offline(2, Math.max(1, Math.round(seconds * sampleRate)), sampleRate);
       const E = trEngine(off, sampleRate);
@@ -2647,9 +2647,19 @@
       return off.startRendering().then(function (buffer) {
         softClipPeaks(buffer, 0.62);
         loudnessMatch(buffer, 0.105, 0.85);
+        if (trimDb) applyGainDb(buffer, trimDb);
         applyEdgeFade(buffer, 0.01);
         return buffer;
       });
+    }
+
+    /* 트랙별 트림(dB) — 다른 트랙과 음량을 맞출 때만 사용 */
+    function applyGainDb(buffer, db) {
+      const g = Math.pow(10, db / 20);
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const d = buffer.getChannelData(c);
+        for (let i = 0; i < d.length; i++) d[i] *= g;
+      }
     }
 
     /* 타격형 트랙의 피크만 부드럽게 다듬어 라우드니스를 다른 트랙과 맞춘다 */
@@ -2884,7 +2894,7 @@
         E.bell(bus, 2 * 4 * beat + 2 * beat, 1396.91, 2.6, 0.06, { ratio: 1.41, index: 0.9, pan: 0.3 });
         E.bell(bus, 3 * 4 * beat + 2.5 * beat, 1046.5, 2.2, 0.055, { ratio: 1.6, index: 0.8, pan: -0.3 });
         E.hiss(bus, 0, sec, 0.016, 11000);
-      });
+      }, -4.5);
     }
 
     /* ── #8 모던 록 기타 리프 & 락 드럼 (132BPM) ── */
