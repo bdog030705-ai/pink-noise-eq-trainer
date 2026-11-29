@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f1115" />
-  <title>🎧 사운드 귀 훈련 · EQ · 컴프 · 절대음감 · 데시벨 · 패닝 · 리버브 · 딜레이</title>
+  <title>🎧 골든 이어 프로젝트</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -893,8 +893,7 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>🎧 사운드 귀 훈련 <span class="h1-sub">EQ · 컴프 · 절대음감 · dB · 패닝 · 리버브 · 딜레이</span></h1>
-        <div class="sub">핑크 노이즈 · 내장 트랙 · 내 음원으로 듣고 맞히기 · 피아노로 음 찾기 · 레벨 차이 맞히기 · 좌우 위치 맞히기 · 잔향·에코 맞히기</div>
+        <h1>🎧 골든 이어 프로젝트</h1>
       </div>
       <span class="badge">이어폰/헤드폰 권장</span>
     </header>
@@ -3335,9 +3334,9 @@
       updateRevLive();
       renderFxBar("rev");
 
-      const info = "정답: " + revCorrectText();
+      const info = revCorrectText();
       if (ok) setRevFeedback("good", "정답! " + info);
-      else setRevFeedback("bad", "오답 — 고른 답: " + labelByKey(revQ.opts, key) + " / " + info);
+      else setRevFeedback("bad", "오답 — 고른 답: " + labelByKey(revQ.opts, key) + " / 정답: " + info);
 
       if (CH.active) chOnAnswer(ok);
     }
@@ -3470,9 +3469,9 @@
       updateDlLive();
       renderFxBar("dl");
 
-      const info = "정답: " + dlCorrectText();
+      const info = dlCorrectText();
       if (ok) setDlFeedback("good", "정답! " + info);
-      else setDlFeedback("bad", "오답 — 고른 답: " + labelByKey(dlQ.opts, key) + " / " + info);
+      else setDlFeedback("bad", "오답 — 고른 답: " + labelByKey(dlQ.opts, key) + " / 정답: " + info);
 
       if (CH.active) chOnAnswer(ok);
     }
@@ -3587,10 +3586,9 @@
 
     /* 리버브·딜레이 모드에 들어올 때 연속 소음(핑크)이면 타격감 있는 내장 트랙으로 자동 전환 */
     async function ensureFxSource() {
-      if (S.sourceId !== "pink") return;
-      await changeSource("loop");
+      if (S.sourceId === "pink") await changeSource("loop");
       if (S.sourceId === "loop") {
-        setSourceNote("리버브·딜레이 훈련은 임팩트가 잘 들리는 ‘무료 내장 트랙’으로 자동 전환했습니다 — 아래 음원 선택에서 언제든 핑크 노이즈·내 음원으로 바꿀 수 있어요.", false);
+        setSourceNote("리버브·딜레이 훈련은 임팩트가 잘 드는 ‘무료 내장 트랙’을 쓰고 있어요 — 아래 음원 선택에서 언제든 핑크 노이즈·내 음원으로 바꿀 수 있습니다.", false);
       }
     }
 
