@@ -2152,7 +2152,7 @@
 
       E.kick = function (dest, t, vel, o) {
         o = o || {};
-        const v = vel == null ? 0.9 : vel;
+        const v = (vel == null ? 0.9 : vel) * 0.8;
         const dec = o.dec || 0.4;
         const osc = off.createOscillator();
         osc.type = "sine";
@@ -2212,7 +2212,7 @@
         const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = o.freq || 2500; bp.Q.value = 2.4;
         const g = off.createGain();
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(v * 0.62, t + 0.002);
+        g.gain.exponentialRampToValueAtTime(v * 0.85, t + 0.002);
         g.gain.exponentialRampToValueAtTime(0.0004, t + 0.034);
         n.connect(bp); bp.connect(g); E.pan(g, dest, o.pan || 0);
         const osc = off.createOscillator(); osc.type = "square"; osc.frequency.value = o.tone || 1700;
@@ -2232,7 +2232,7 @@
         const pk = off.createBiquadFilter(); pk.type = "peaking"; pk.frequency.value = 10800; pk.gain.value = 5; pk.Q.value = 1;
         const g = off.createGain();
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(v * 0.32, t + 0.002);
+        g.gain.exponentialRampToValueAtTime(v * 0.58, t + 0.002);
         g.gain.exponentialRampToValueAtTime(0.0004, t + dec);
         n.connect(hp); hp.connect(pk); pk.connect(g); E.pan(g, dest, o.pan == null ? 0.18 : o.pan);
       };
@@ -2244,7 +2244,7 @@
         const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = o.freq || 6800; bp.Q.value = 0.9;
         const g = off.createGain();
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(v * 0.3, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(v * 0.55, t + 0.008);
         g.gain.exponentialRampToValueAtTime(0.0004, t + 0.095);
         n.connect(bp); bp.connect(g); E.pan(g, dest, o.pan == null ? -0.3 : o.pan);
       };
@@ -2258,7 +2258,7 @@
           const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1250; bp.Q.value = 1.3;
           const g = off.createGain();
           g.gain.setValueAtTime(0.0001, tt);
-          g.gain.exponentialRampToValueAtTime(v * (k === 2 ? 0.55 : 0.3), tt + 0.002);
+          g.gain.exponentialRampToValueAtTime(v * (k === 2 ? 0.85 : 0.5), tt + 0.002);
           g.gain.exponentialRampToValueAtTime(0.0004, tt + (k === 2 ? 0.14 : 0.03));
           n.connect(bp); bp.connect(g); E.pan(g, dest, o.pan || 0);
         }
@@ -2303,7 +2303,7 @@
 
       E.bass = function (dest, t, freq, dur, vel, o) {
         o = o || {};
-        const v = vel == null ? 0.7 : vel;
+        const v = (vel == null ? 0.7 : vel) * 0.62;
         const o1 = off.createOscillator(); o1.type = o.type || "triangle";
         o1.frequency.setValueAtTime(freq * (o.bend || 1), t);
         if (o.bend) o1.frequency.exponentialRampToValueAtTime(freq, t + 0.035);
@@ -2340,7 +2340,7 @@
 
       E.piano = function (dest, t, freq, dur, vel, o) {
         o = o || {};
-        const v = vel == null ? 0.22 : vel;
+        const v = (vel == null ? 0.22 : vel) * 1.12;
         const g = off.createGain();
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(v, t + (o.a || 0.006));
@@ -2371,7 +2371,7 @@
 
       E.lead = function (dest, t, freq, dur, vel, o) {
         o = o || {};
-        const v = vel == null ? 0.16 : vel;
+        const v = (vel == null ? 0.16 : vel) * 1.12;
         const g = off.createGain();
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(v, t + (o.a || 0.004));
@@ -2500,7 +2500,7 @@
       };
       E.pluck = function (dest, t, freq, vel, o) {
         o = o || {};
-        const v = vel == null ? 0.34 : vel;
+        const v = (vel == null ? 0.34 : vel) * 1.1;
         const sec = o.dec || 1.4;
         const src = off.createBufferSource();
         src.buffer = E.ksBuf(o.damp || 0.9965, sec);
@@ -2533,7 +2533,7 @@
       E.vowels = VOWELS;
       E.voice = function (dest, t, freq, dur, vel, o) {
         o = o || {};
-        const v = vel == null ? 0.26 : vel;
+        const v = (vel == null ? 0.26 : vel) * 1.3;
         const f = VOWELS[o.vowel] || VOWELS["아"];
         const shift = o.formant || 1.05;
         const a = o.a || 0.05, r = o.r || 0.13;
@@ -2632,7 +2632,11 @@
       const E = trEngine(off, sampleRate);
       const bus = off.createGain();
       bus.gain.value = 1;
-      bus.connect(off.destination);
+      // 마스터 톤 보정 — 저역 과다를 줄이고 프레전스·공기감을 올려 EQ 훈련에 쓸 수 있게
+      const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 30; hp.Q.value = 0.7;
+      const ls = off.createBiquadFilter(); ls.type = "lowshelf"; ls.frequency.value = 120; ls.gain.value = -4.5;
+      const hs = off.createBiquadFilter(); hs.type = "highshelf"; hs.frequency.value = 3200; hs.gain.value = 4.5;
+      bus.connect(hp); hp.connect(ls); ls.connect(hs); hs.connect(off.destination);
       build(E, bus, off, sampleRate);
       return off.startRendering().then(function (buffer) {
         loudnessMatch(buffer, 0.105, 0.85);
@@ -2978,12 +2982,12 @@
 
     /* ── 트랙 레지스트리 ── */
     const BUILTIN_TRACKS = [
-      { id: "band120", no: 1, name: "120BPM 기본 밴드 루프", short: "기본 밴드", bpm: 120, desc: "킴·스네어·하이햇 + 베이스 + 일렉피아노", render: renderBuiltInLoop },
+      { id: "band120", no: 1, name: "120BPM 기본 밴드 루프", short: "기본 밴드", bpm: 120, desc: "킥·스네어·하이햇 + 베이스 + 일렉피아노", render: renderBuiltInLoop },
       { id: "perc110", no: 2, name: "드럼 & 퍼커션 그루브 (110BPM)", short: "드럼·퍼커션", bpm: 110, desc: "콩가·탐·셰이커·림 타격 중심 — 컴프·리버브·딜레이 훈련용", render: renderTrackPerc },
-      { id: "electro128", no: 3, name: "일렉트로닉 128BPM", short: "일렉트로닉", bpm: 128, desc: "목직한 서브베이스 + 밝은 하이햇·폴럭 아프", render: renderTrackElectronic },
+      { id: "electro128", no: 3, name: "일렉트로닉 128BPM", short: "일렉트로닉", bpm: 128, desc: "묵직한 서브베이스 + 밝은 하이햇·플럭 아프", render: renderTrackElectronic },
       { id: "lofi90", no: 4, name: "로파이 재즈 피아노 (90BPM)", short: "로파이 재즈", bpm: 90, desc: "따뜻한 중역대 피아노 + 워킹 베이스 + 바이닐 노이즈", render: renderTrackLofi },
       { id: "vocal82", no: 5, name: "팝 보컬 & 피아노 발라드 (82BPM)", short: "팝 보컬 발라드", bpm: 82, desc: "포먼트 합성 보컬 ‘아·에·이·오·우’ + 피아노·하모니", render: renderTrackVocalBallad },
-      { id: "funk115", no: 6, name: "펑키 슬랩 베이스 & 클로비넷 (115BPM)", short: "펑키 슬랩", bpm: 115, desc: "탄력 있는 슬랩 베이스 + 짧은 클로비넷 리듬", render: renderTrackFunk },
+      { id: "funk115", no: 6, name: "펑키 슬랩 베이스 & 클라비넷 (115BPM)", short: "펑키 슬랩", bpm: 115, desc: "탄력 있는 슬랩 베이스 + 짧은 클라비넷 리듬", render: renderTrackFunk },
       { id: "cinematic75", no: 7, name: "시네마틱 앰비언트 & 여성 코러스 (75BPM)", short: "시네마틱 코러스", bpm: 75, desc: "넓은 스테레오 패드·벨 + 여성 코러스 보컬", render: renderTrackCinematic },
       { id: "rock132", no: 8, name: "모던 록 기타 리프 (132BPM)", short: "모던 록", bpm: 132, desc: "디스토션 기타 리프 + 락 드럼·크래시", render: renderTrackRock },
       { id: "bossa105", no: 9, name: "보사노바 나일론 & 림샷 (105BPM)", short: "보사노바", bpm: 105, desc: "나일론 기타 컴핑 + 깔끔한 림샷·셰이커", render: renderTrackBossa },
