@@ -2128,6 +2128,12 @@
 
     function trEngine(off, sr) {
       const E = { off: off, sr: sr };
+      const curveCache = {};
+      E.curve = function (d) {
+        const k = String(d);
+        if (!curveCache[k]) curveCache[k] = trDriveCurve(d);
+        return curveCache[k];
+      };
       const nlen = Math.round(sr * 1.5);
       const nb = off.createBuffer(1, nlen, sr);
       const nd = nb.getChannelData(0);
@@ -2167,7 +2173,7 @@
         let out = g;
         if (o.drive) {
           const ws = off.createWaveShaper();
-          ws.curve = trDriveCurve(o.drive); ws.oversample = "2x";
+          ws.curve = E.curve(o.drive); ws.oversample = "2x";
           g.connect(ws); out = ws;
         }
         E.pan(out, dest, o.pan || 0);
@@ -2322,7 +2328,7 @@
         o1.connect(lp); sub.connect(subG); subG.connect(lp); lp.connect(g);
         let out = g;
         if (o.drive) {
-          const ws = off.createWaveShaper(); ws.curve = trDriveCurve(o.drive); ws.oversample = "2x";
+          const ws = off.createWaveShaper(); ws.curve = E.curve(o.drive); ws.oversample = "2x";
           g.connect(ws); out = ws;
         }
         E.pan(out, dest, o.pan || 0);
@@ -2463,7 +2469,7 @@
         g.gain.linearRampToValueAtTime(v, t + (o.a || 0.006));
         g.gain.setValueAtTime(v, t + Math.max(0.01, dur - 0.05));
         g.gain.exponentialRampToValueAtTime(0.0004, t + dur);
-        const ws = off.createWaveShaper(); ws.curve = trDriveCurve(o.drive || 6); ws.oversample = "4x";
+        const ws = off.createWaveShaper(); ws.curve = E.curve(o.drive || 6); ws.oversample = "2x";
         const lp = off.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = o.tone || 4200; lp.Q.value = 1.1;
         const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = o.hp || 100;
         g.connect(ws); ws.connect(lp); lp.connect(hp); E.pan(hp, dest, o.pan || 0);
@@ -2706,8 +2712,8 @@
           }
           const arp = [ch.chord[0], ch.chord[1], ch.chord[2], ch.chord[0] * 2];
           for (let i = 0; i < 16; i++) {
-            E.lead(bus, t0 + i * 0.25 * beat, arp[i % 4], 0.11 * beat, i % 4 === 0 ? 0.2 : 0.14, {
-              f0: 6200, f1: 1200, q: 7, pan: i % 2 ? 0.34 : -0.34
+            E.lead(bus, t0 + i * 0.25 * beat, arp[i % 4], 0.16 * beat, i % 4 === 0 ? 0.27 : 0.19, {
+              f0: 6200, f1: 1400, q: 7, pan: i % 2 ? 0.34 : -0.34
             });
           }
           ch.chord.forEach(function (f, i) {
@@ -2929,14 +2935,14 @@
           });
           [0.5, 1.5, 3, 3.5].forEach(function (b) {
             ch.notes.forEach(function (f, i) {
-              E.pluck(bus, t0 + b * beat + i * 0.012, f, 0.16, { tone: 4800, pan: 0.18 + (i - 1.5) * 0.1, dec: 1.1, damp: 0.997 });
+              E.pluck(bus, t0 + b * beat + i * 0.012, f, 0.13, { tone: 3800, pan: 0.18 + (i - 1.5) * 0.1, dec: 1.1, damp: 0.997 });
             });
           });
           E.rim(bus, t0 + 1 * beat, 0.6, { freq: 2300, tone: 1550, pan: 0.06 });
           E.rim(bus, t0 + 3 * beat, 0.55, { freq: 2300, tone: 1550, pan: 0.06 });
           E.kick(bus, t0, 0.4, { dec: 0.24, f0: 110, f1: 52 });
           E.kick(bus, t0 + 2 * beat, 0.35, { dec: 0.22, f0: 110, f1: 52 });
-          for (let i = 0; i < 16; i++) E.shaker(bus, t0 + i * 0.25 * beat, i % 4 === 0 ? 0.3 : 0.16, { freq: 7600, pan: 0.4 });
+          for (let i = 0; i < 16; i++) E.shaker(bus, t0 + i * 0.25 * beat, i % 4 === 0 ? 0.2 : 0.1, { freq: 7600, pan: 0.4 });
           [0, 1.5, 2, 3.5].forEach(function (b, i) {
             E.bass(bus, t0 + b * beat, ch.root / (i % 2 ? 1.5 : 1), 0.7 * beat, 0.45, { type: "triangle", lpf: 640, sub: 0.3, a: 0.02, sus: 0.5 });
           });
@@ -2972,7 +2978,7 @@
             E.brass(bus, t0 + 1.5 * beat, f, 0.16 * beat, 0.13, { pan: (i - 1) * 0.3 });
           });
           E.brass(bus, t0 + 2.5 * beat, ch.chord[0], 0.12 * beat, 0.1, { pan: -0.2 });
-          E.bass(bus, t0, ch.root, 1.3 * beat, 0.6, { type: "triangle", lpf: 520, sub: 0.45, a: 0.02, sus: 0.6 });
+          E.bass(bus, t0, ch.root, 1.3 * beat, 0.48, { type: "triangle", lpf: 520, sub: 0.4, a: 0.02, sus: 0.6 });
           E.bass(bus, t0 + 2 * beat, ch.root * 1.5, 0.9 * beat, 0.45, { type: "triangle", lpf: 520, sub: 0.4, a: 0.02 });
           E.voice(bus, t0 + 3.75 * beat, 233.08, 0.12 * beat, 0.055, { vowel: "아", formant: 1.0, a: 0.02, r: 0.05, vib: 0, vibDepth: 4, pan: -0.3 });
           E.crackle(bus, t0, 4 * beat, 5, 1);
@@ -3109,6 +3115,24 @@
       updatePlayBtn();
       if (S.mode === "eq") updateSourceNote();
       updateTrackNow();
+      prefetchTracks();
+    }
+
+    /* 랜덤 모드: 나머지 트랙을 백그라운드에서 미리 렌더해 두면 문제 전환이 즉시 이어진다 */
+    let prefetchRunning = false;
+    function prefetchTracks() {
+      if (prefetchRunning || S.sourceId !== "loop" || S.trackSel !== "random") return;
+      prefetchRunning = true;
+      const queue = BUILTIN_TRACKS.map(function (t) { return t.id; }).filter(function (id) { return !trackBuffers[id]; });
+      const next = function () {
+        if (!queue.length || S.sourceId !== "loop" || S.trackSel !== "random" || document.hidden) {
+          prefetchRunning = false;
+          return;
+        }
+        const id = queue.shift();
+        ensureTrackBuffer(id).catch(function () {}).then(function () { setTimeout(next, 150); });
+      };
+      setTimeout(next, 500);
     }
 
     function stopPlayback() {
@@ -4920,7 +4944,12 @@
       updateABBtn();
       updateMeter();
       updateTrackUI();
-      updateSourceNote();
+      if (mode === "reverb" || mode === "delay") {
+        // ensureFxSource가 설정한 FX 안내 문구를 유지한다
+        if (S.sourceId !== "loop") updateSourceNote();
+      } else {
+        updateSourceNote();
+      }
     }
 
     function buildTrackOptions() {
@@ -5007,6 +5036,7 @@
       if (trackBuffers[id]) {
         updateTrackNow();
         if (S.isPlaying) refreshTrackPlayback();
+        refreshSourceNoteForRotation();
         return;
       }
       updateTrackNow("준비 중…");
@@ -5014,10 +5044,17 @@
         if (seq !== trackRotateSeq || S.currentTrackId !== id || S.sourceId !== "loop") return;
         updateTrackNow();
         if (S.isPlaying) refreshTrackPlayback();
+        refreshSourceNoteForRotation();
       }).catch(function () {
         if (seq !== trackRotateSeq) return;
         updateTrackNow("생성 실패 — 다시 시도");
       });
+    }
+
+    /* 랜덤 회전 후 안내 문구도 새 트랙으로 맞춘다 (FX 모드의 전용 안내는 건드리지 않음) */
+    function refreshSourceNoteForRotation() {
+      if (S.mode !== "reverb" && S.mode !== "delay") updateSourceNote();
+      else updateTrackNow();
     }
 
     function updateSourceNote() {
