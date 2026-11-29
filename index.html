@@ -81,17 +81,18 @@
 
     .tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
     }
     .tab {
-      padding: 12px 8px;
+      padding: 11px 5px;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
       color: var(--muted);
-      font-size: 0.9rem;
+      font-size: 0.82rem;
       font-weight: 700;
+      line-height: 1.25;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -111,6 +112,8 @@
     }
     #tabEq.active { border-color: rgba(255, 159, 67, 0.6); box-shadow: 0 4px 16px var(--eq-glow); }
     #tabComp.active { border-color: rgba(55, 211, 192, 0.6); box-shadow: 0 4px 16px var(--comp-glow); }
+    #tabChallenge.active { border-color: rgba(255, 214, 92, 0.6); box-shadow: 0 4px 16px rgba(255, 214, 92, 0.2); }
+    .tab.locked { opacity: 0.4; pointer-events: none; }
 
     .card {
       background: var(--panel);
@@ -469,6 +472,117 @@
       gap: 6px;
       font-variant-numeric: tabular-nums;
     }
+    /* ── 챌린지 · 랭킹 ── */
+    .ch-banner {
+      position: sticky;
+      top: 8px;
+      z-index: 30;
+      background: linear-gradient(180deg, #2b2418, #1c1a14);
+      border: 1px solid rgba(255, 214, 92, 0.45);
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .ch-banner-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .ch-banner-top .grow { flex: 1; font-variant-numeric: tabular-nums; color: #ffd65c; }
+    .ch-quit {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 6px;
+      font-size: 0.72rem;
+      padding: 3px 8px;
+    }
+    .ch-bar {
+      height: 6px;
+      border-radius: 999px;
+      background: #2c2620;
+      margin: 8px 0 6px;
+      overflow: hidden;
+    }
+    .ch-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ffb347, #ffd65c);
+      transition: width 0.3s ease;
+    }
+    .ch-hud-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .ch-title { font-size: 1rem; font-weight: 700; }
+    .ch-desc {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin: 6px 0 12px;
+      line-height: 1.5;
+    }
+    .btn-start {
+      width: 100%;
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #ffd65c, #f0ac2c);
+      color: #221a08;
+      font-weight: 800;
+      font-size: 0.95rem;
+      box-shadow: 0 6px 18px rgba(255, 214, 92, 0.18);
+    }
+    .btn-start:disabled { opacity: 0.5; box-shadow: none; }
+    .ch-result {
+      margin-top: 12px;
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+    .ch-result b { font-size: 1.6rem; }
+    .ch-status { margin-top: 8px; font-size: 0.76rem; color: var(--muted); }
+    .ch-status.ok { color: var(--good); }
+    .ch-status.err { color: var(--bad); }
+    .ch-rank-actions { display: flex; gap: 8px; align-items: center; }
+    .ch-rank-actions select { width: auto; padding: 4px 6px; font-size: 0.74rem; }
+    .ch-board { display: flex; flex-direction: column; gap: 6px; }
+    .ch-row {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      background: var(--panel-2);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.8rem;
+    }
+    .ch-row.me { outline: 1px solid rgba(255, 214, 92, 0.65); }
+    .ch-rank { font-weight: 800; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+    .ch-row.r1 .ch-rank { color: #ffd65c; }
+    .ch-row.r2 .ch-rank { color: #cfd8e6; }
+    .ch-row.r3 .ch-rank { color: #d99a5b; }
+    .ch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .ch-meta { font-size: 0.7rem; color: var(--muted); }
+    .ch-score { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .ch-score small { display: block; font-size: 0.66rem; color: var(--muted); font-weight: 600; }
+    .ch-empty { font-size: 0.78rem; color: var(--muted); padding: 6px 2px; }
+    .ch-updated { font-size: 0.68rem; color: var(--muted); margin-top: 8px; text-align: right; }
+    .field input[type="text"] {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      font-family: inherit;
+      outline: none;
+    }
     .hint {
       font-size: 0.72rem;
       color: var(--muted);
@@ -498,9 +612,20 @@
     <nav class="tabs">
       <button class="tab active" id="tabEq" data-mode="eq">🎛️ 주파수 훈련<span class="tab-sub">EQ</span></button>
       <button class="tab" id="tabComp" data-mode="comp">🎚️ 컴프레서 훈련<span class="tab-sub">COMPRESSOR</span></button>
+      <button class="tab" id="tabChallenge" data-mode="challenge">🏆 10문제 챌린지<span class="tab-sub">RANKING</span></button>
     </nav>
 
-    <section class="card">
+    <div class="ch-banner panel-hidden" id="chBanner">
+      <div class="ch-banner-top">
+        <span>🏆 챌린지</span>
+        <span class="grow" id="chHud">1 / 10</span>
+        <button class="ch-quit" id="chQuit">그만두기</button>
+      </div>
+      <div class="ch-bar"><div class="ch-bar-fill" id="chBar"></div></div>
+      <div class="ch-hud-sub" id="chHudSub">정답 0 · 연속 정답 0</div>
+    </div>
+
+    <section class="card" id="stageCard">
       <div class="controls-row two">
         <label class="field">음원
           <select id="sourceMode">
@@ -662,6 +787,46 @@
           <button class="btn-reset" id="btnCompReset">기록 초기화</button>
         </div>
         <div class="weak-list" id="compWeakList"></div>
+      </section>
+    </section>
+
+    <!-- ══════════ 챌린지 · 랭킹 ══════════ -->
+    <section id="panelChallenge" class="panel-hidden">
+      <section class="card">
+        <div class="ch-title">🏆 10문제 챌린지</div>
+        <div class="ch-desc">
+          닉네임을 넣고 모드를 고른 뒤 시작하세요. 10문제를 연속으로 풀면 점수(정답 수 · 정답률 · 최고 연속 정답)가
+          구글 시트 랭킹판에 자동 등록되고, 아래 실시간 TOP 10 에 바로 올라갑니다.
+        </div>
+        <div class="controls-row two">
+          <label class="field">닉네임
+            <input type="text" id="chName" maxlength="12" placeholder="예: 유찬" autocomplete="nickname" autocapitalize="off" />
+          </label>
+          <label class="field">모드
+            <select id="chMode">
+              <option value="eq">🎛️ 주파수 (EQ)</option>
+              <option value="comp">🎚️ 컴프레서 (COMP)</option>
+            </select>
+          </label>
+        </div>
+        <button class="btn-start" id="chStart">챌린지 시작 · 10문제</button>
+        <div class="ch-result panel-hidden" id="chResult"></div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <div class="history-header">
+          <span>실시간 TOP 10 랭킹</span>
+          <div class="ch-rank-actions">
+            <select id="chFilter">
+              <option value="all">전체</option>
+              <option value="eq">EQ</option>
+              <option value="comp">COMP</option>
+            </select>
+            <button class="btn-reset" id="chRefresh">새로고침</button>
+          </div>
+        </div>
+        <div class="ch-board" id="chBoard"></div>
+        <div class="ch-updated" id="chUpdated"></div>
       </section>
     </section>
 
@@ -1404,6 +1569,7 @@
 
       saveJSON(EQ_STORAGE, eqStats);
       renderEqStats();
+      if (CH.active) chOnAnswer(freq === targetFreq);
     }
 
     function renderEqStats() {
@@ -1545,6 +1711,7 @@
       saveJSON(COMP_STORAGE, compStats);
       revealCompAnswer(ok, key);
       renderCompStats();
+      if (CH.active) chOnAnswer(ok);
     }
 
     function revealCompAnswer(ok, pickedKey) {
@@ -1618,6 +1785,181 @@
     }
 
     /* ══════════════════════════════════════════════
+       챌린지 · 랭킹 (Google Sheets + Apps Script 웹 앱)
+    ══════════════════════════════════════════════ */
+    const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzhRdgiAXsVBChLkJWva9AjlAOL1e4eWgS3RHwHHEr9IsvyUELu-DY_fqpqcf-irhIBXg/exec";
+    const CH_SIZE = 10;
+    const CH_NAME_KEY = "sound_trainer_nickname_v1";
+    const CH = { active: false, mode: "eq", index: 0, correct: 0, streak: 0, best: 0, name: "", timer: null, loading: false };
+
+    function chNick() {
+      return ($("chName").value || "").replace(/\s+/g, " ").trim().slice(0, 12);
+    }
+
+    function chEsc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+
+    function chSetLock(locked) {
+      ["bandMode", "dirMode", "gainMode", "compType", "compLevel"].forEach(function (id) {
+        $(id).disabled = locked;
+      });
+      $("chName").disabled = locked;
+      $("chMode").disabled = locked;
+      $("chStart").disabled = locked;
+      $("btnNext").style.display = locked ? "none" : "";
+      $("tabChallenge").classList.toggle("locked", locked);
+    }
+
+    function chUpdateHud() {
+      $("chHud").textContent = Math.min(CH.index + 1, CH_SIZE) + " / " + CH_SIZE;
+      $("chHudSub").textContent = "정답 " + CH.correct + " · 연속 정답 " + CH.streak +
+        (CH.best ? " (최고 " + CH.best + ")" : "") + " · " + (CH.mode === "eq" ? "주파수(EQ)" : "컴프레서(COMP)");
+      $("chBar").style.width = Math.round((CH.index / CH_SIZE) * 100) + "%";
+    }
+
+    function chStart() {
+      const name = chNick();
+      if (!name) {
+        $("chName").focus();
+        $("chName").style.borderColor = "var(--bad)";
+        setTimeout(function () { $("chName").style.borderColor = ""; }, 1500);
+        return;
+      }
+      try { localStorage.setItem(CH_NAME_KEY, name); } catch (e) {}
+      CH.active = true;
+      CH.name = name;
+      CH.mode = ($("chMode").value === "comp") ? "comp" : "eq";
+      CH.index = 0; CH.correct = 0; CH.streak = 0; CH.best = 0;
+      if (CH.timer) { clearTimeout(CH.timer); CH.timer = null; }
+      $("chResult").classList.add("panel-hidden");
+      $("chResult").innerHTML = "";
+      $("chBanner").classList.remove("panel-hidden");
+      chSetLock(true);
+      chUpdateHud();
+      setMode(CH.mode);
+      if (CH.mode === "eq") newEqQuestion();
+      else newCompQuestion();
+      if (!S.isPlaying) startPlayback();
+    }
+
+    function chQuit() {
+      if (!CH.active) return;
+      CH.active = false;
+      if (CH.timer) { clearTimeout(CH.timer); CH.timer = null; }
+      $("chBanner").classList.add("panel-hidden");
+      chSetLock(false);
+      setMode("challenge");
+    }
+
+    function chOnAnswer(ok) {
+      if (!CH.active) return;
+      CH.index += 1;
+      if (ok) {
+        CH.correct += 1;
+        CH.streak += 1;
+        if (CH.streak > CH.best) CH.best = CH.streak;
+      } else {
+        CH.streak = 0;
+      }
+      chUpdateHud();
+      if (CH.timer) clearTimeout(CH.timer);
+      CH.timer = setTimeout(function () {
+        CH.timer = null;
+        if (!CH.active) return;
+        if (CH.index >= CH_SIZE) chFinish();
+        else if (CH.mode === "eq") newEqQuestion();
+        else newCompQuestion();
+      }, CH.index >= CH_SIZE ? 900 : 1100);
+    }
+
+    function chFinish() {
+      CH.active = false;
+      CH.mode = CH.mode || "eq";
+      chSetLock(false);
+      $("chBanner").classList.add("panel-hidden");
+      const acc = Math.round((CH.correct / CH_SIZE) * 100);
+      const payload = { name: CH.name, mode: CH.mode, score: CH.correct, total: CH_SIZE, streak: CH.best };
+      $("chResult").classList.remove("panel-hidden");
+      $("chResult").innerHTML =
+        "<div><b>" + CH.correct + "</b> / " + CH_SIZE + " 정답 · " + acc + "%</div>" +
+        '<div class="ch-meta" style="margin-top:4px">' + chEsc(CH.name) + " · " +
+        (CH.mode === "eq" ? "주파수(EQ)" : "컴프레서(COMP)") + " · 최고 연속 " + CH.best + "</div>" +
+        '<div class="ch-status" id="chStatus">랭킹판에 기록을 올리는 중…</div>';
+      setMode("challenge");
+      chSubmit(payload);
+    }
+
+    async function chSubmit(payload) {
+      const st = $("chStatus");
+      try {
+        const res = await fetch(WEBAPP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || "저장 실패");
+        if (st) {
+          st.className = "ch-status ok";
+          st.textContent = "등록 완료 — 구글 시트 랭킹판에 저장했습니다.";
+        }
+        chRender(data);
+      } catch (e) {
+        if (st) {
+          st.className = "ch-status err";
+          st.textContent = "등록하지 못했습니다 (" + (e && e.message ? e.message : "네트워크") + "). 새로고침으로 순위를 확인해 주세요.";
+        }
+        chLoad();
+      }
+    }
+
+    async function chLoad() {
+      if (CH.loading) return;
+      CH.loading = true;
+      const board = $("chBoard");
+      const mode = $("chFilter").value;
+      board.innerHTML = '<div class="ch-empty">랭킹을 불러오는 중…</div>';
+      try {
+        const res = await fetch(WEBAPP_URL + "?mode=" + encodeURIComponent(mode) + "&t=" + Date.now());
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error("bad response");
+        chRender(data);
+      } catch (e) {
+        board.innerHTML = '<div class="ch-empty">랭킹을 불러오지 못했습니다. 잠시 후 [새로고침]을 눌러 주세요.</div>';
+        $("chUpdated").textContent = "";
+      } finally {
+        CH.loading = false;
+      }
+    }
+
+    function chRender(data) {
+      const rows = (data && data.ranking) || [];
+      const board = $("chBoard");
+      if (!rows.length) {
+        board.innerHTML = '<div class="ch-empty">아직 기록이 없습니다. 10문제 챌린지로 첫 기록을 남겨보세요!</div>';
+      } else {
+        const me = (CH.name || "").toLowerCase();
+        board.innerHTML = rows.map(function (r, i) {
+          const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : String(i + 1);
+          const mine = me && String(r.name || "").toLowerCase() === me;
+          return '<div class="ch-row r' + (i + 1) + (mine ? " me" : "") + '">' +
+            '<div class="ch-rank">' + medal + "</div>" +
+            '<div><div class="ch-name">' + chEsc(r.name) + "</div>" +
+            '<div class="ch-meta">' + (r.mode === "comp" ? "컴프레서" : "주파수") + " · " + chEsc(r.time || "") + "</div></div>" +
+            '<div class="ch-score">' + (Number(r.score) || 0) + "<small>" + (Number(r.accuracy) || 0) +
+            "% · 연속 " + (Number(r.streak) || 0) + "</small></div>" +
+            "</div>";
+        }).join("");
+      }
+      $("chUpdated").textContent = (data && data.updated)
+        ? "업데이트 " + data.updated + " · 참가자 " + ((data.players != null) ? data.players : rows.length) + "명"
+        : "";
+    }
+
+    /* ══════════════════════════════════════════════
        A/B · 모드 · 음원
     ══════════════════════════════════════════════ */
     function currentSideLabel() {
@@ -1658,14 +2000,18 @@
       S.mode = mode;
       $("tabEq").classList.toggle("active", mode === "eq");
       $("tabComp").classList.toggle("active", mode === "comp");
+      $("tabChallenge").classList.toggle("active", mode === "challenge");
       $("panelEq").classList.toggle("panel-hidden", mode !== "eq");
       $("panelComp").classList.toggle("panel-hidden", mode !== "comp");
+      $("panelChallenge").classList.toggle("panel-hidden", mode !== "challenge");
+      $("stageCard").classList.toggle("panel-hidden", mode === "challenge");
       $("makeupRow").style.display = (mode === "comp") ? "" : "none";
 
       if (mode === "comp") {
         if (!compQ) newCompQuestion();
         else { applyCompParams(); applyRouting(); }
       }
+      if (mode === "challenge") chLoad();
       applyFilters();
       updateABBtn();
       updateMeter();
@@ -1818,6 +2164,19 @@
 
     $("tabEq").addEventListener("click", function () { setMode("eq"); });
     $("tabComp").addEventListener("click", function () { setMode("comp"); });
+    $("tabChallenge").addEventListener("click", function () { if (!CH.active) setMode("challenge"); });
+
+    $("chStart").addEventListener("click", chStart);
+    $("chQuit").addEventListener("click", chQuit);
+    $("chRefresh").addEventListener("click", chLoad);
+    $("chFilter").addEventListener("change", chLoad);
+    $("chName").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); chStart(); }
+    });
+
+    setInterval(function () {
+      if (S.mode === "challenge" && !CH.active && !document.hidden) chLoad();
+    }, 30000);
 
     $("sourceMode").addEventListener("change", function (e) { changeSource(e.target.value); });
     $("fileInput").addEventListener("change", function (e) {
@@ -1850,6 +2209,10 @@
     newEqQuestion();
     updateABBtn();
     updateSourceNote();
+    try {
+      const savedNick = localStorage.getItem(CH_NAME_KEY);
+      if (savedNick) $("chName").value = savedNick;
+    } catch (e) {}
   })();
   </script>
 </body>
