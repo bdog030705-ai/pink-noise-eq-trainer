@@ -1905,7 +1905,9 @@
         if (!data || !data.ok) throw new Error((data && data.error) || "저장 실패");
         if (st) {
           st.className = "ch-status ok";
-          st.textContent = "등록 완료 — 구글 시트 랭킹판에 저장했습니다.";
+          st.textContent = (data.updated === false)
+            ? "등록 완료 — 이전 최고 기록이 더 높아 그대로 유지했습니다."
+            : "등록 완료 — 구글 시트 랭킹판에 최고 기록을 저장했습니다.";
         }
         chRender(data);
       } catch (e) {
@@ -1949,15 +1951,17 @@
           return '<div class="ch-row r' + (i + 1) + (mine ? " me" : "") + '">' +
             '<div class="ch-rank">' + medal + "</div>" +
             '<div><div class="ch-name">' + chEsc(r.name) + "</div>" +
-            '<div class="ch-meta">' + (r.mode === "comp" ? "컴프레서" : "주파수") + " · " + chEsc(r.time || "") + "</div></div>" +
+            '<div class="ch-meta">' + (r.mode === "comp" ? "컴프레서" : (r.mode === "pitch" ? "절대음감" : "주파수")) + " · " + chEsc(r.time || "") + "</div></div>" +
             '<div class="ch-score">' + (Number(r.score) || 0) + "<small>" + (Number(r.accuracy) || 0) +
             "% · 연속 " + (Number(r.streak) || 0) + "</small></div>" +
             "</div>";
         }).join("");
       }
-      $("chUpdated").textContent = (data && data.updated)
-        ? "업데이트 " + data.updated + " · 참가자 " + ((data.players != null) ? data.players : rows.length) + "명"
-        : "";
+      const up = data && data.updated;
+      const players = (data && data.players != null) ? data.players : rows.length;
+      if (up === true) $("chUpdated").textContent = "최고 기록 갱신 · 참가자 " + players + "명";
+      else if (up === false) $("chUpdated").textContent = "이전 최고 기록 유지 · 참가자 " + players + "명";
+      else $("chUpdated").textContent = up ? "업데이트 " + up + " · 참가자 " + players + "명" : "";
     }
 
     /* ══════════════════════════════════════════════

@@ -1,13 +1,21 @@
 /**
  * 사운드 귀 훈련 — 실시간 랭킹 API (Google Sheets 연동, 무료)
- *   GET  ?mode=all|eq|comp  → TOP 10 랭킹 JSON
- *   POST {name, mode, score, total, streak} → 기록 1행 추가 후 랭킹 JSON
+ *   GET  ?mode=all|eq|comp|pitch  → TOP 10 랭킹 JSON
+ *   POST {name, mode, score, total, streak}
+ *        → (닉네임, 모드)별 행은 하나만 유지하고, 더 높은 기록일 때만 덮어쓴 뒤 랭킹 JSON
  * 배포: 웹 앱 · 실행 주체 "나" · 액세스 권한 "모든 사용자"
  */
 var SHEET_NAME = 'rankings';
 var HEADERS = ['timestamp', 'name', 'mode', 'score', 'total', 'accuracy', 'streak'];
 var TOP_N = 10;
 var TIMEZONE = 'Asia/Seoul';
+var MODES = ['eq', 'comp', 'pitch'];
+
+/** 모드 정규화: eq / comp / pitch 만 허용, 그 외에는 eq 로 폴백 */
+function normMode_(v) {
+  var m = String(v == null ? '' : v).trim().toLowerCase();
+  return MODES.indexOf(m) >= 0 ? m : 'eq';
+}
 
 function sheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -30,7 +38,7 @@ function rows_() {
     if (!name) continue;
     out.push({
       name: name,
-      mode: (String(v[2]) === 'comp') ? 'comp' : 'eq',
+      mode: normMode_(v[2]),
       score: Number(v[3]) || 0,
       total: Number(v[4]) || 10,
       accuracy: Number(v[5]) || 0,
@@ -41,15 +49,20 @@ function rows_() {
   return out;
 }
 
+/** a 가 b 보다 더 높은 기록인가 (score → accuracy → streak 순) */
+function isBetter_(a, b) {
+  if (!b) return true;
+  if (a.score !== b.score) return a.score > b.score;
+  if (a.accuracy !== b.accuracy) return a.accuracy > b.accuracy;
+  return a.streak > b.streak;
+}
+
 function top_(mode) {
   var list = rows_().filter(function (r) { return !mode || mode === 'all' || r.mode === mode; });
   var best = {};
   list.forEach(function (r) {
     var k = r.name.toLowerCase() + '|' + r.mode;
-    var cur = best[k];
-    if (!cur || r.score > cur.score || (r.score === cur.score && (r.accuracy > cur.accuracy || (r.accuracy === cur.accuracy && r.streak > cur.streak)))) {
-      best[k] = r;
-    }
+    if (isBetter_(r, best[k])) best[k] = r;
   });
   var arr = Object.keys(best).map(function (k) { return best[k]; });
   arr.sort(function (a, b) {
@@ -78,6 +91,12 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.tryLock(5000);
+  } catch (lockErr) {
+    return reply_({ ok: false, error: 'lock failed: ' + String(lockErr) });
+  }
   try {
     var body = {};
     if (e && e.postData && e.postData.contents) {
@@ -85,18 +104,59 @@ function doPost(e) {
     }
     var p = (e && e.parameter) || {};
     var name = String(body.name || p.name || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 12);
-    var mode = (String(body.mode || p.mode) === 'comp') ? 'comp' : 'eq';
+    var mode = normMode_(body.mode !== undefined ? body.mode : p.mode);
     var total = Math.max(1, Math.min(50, Number(body.total || p.total) || 10));
     var score = Number(body.score !== undefined ? body.score : p.score);
     var streak = Math.max(0, Math.min(total, Number(body.streak || p.streak) || 0));
     if (!name) return reply_({ ok: false, error: 'name required' });
     if (!isFinite(score) || score < 0 || score > total) return reply_({ ok: false, error: 'score out of range' });
     var accuracy = Math.round(score / total * 100);
-    sheet_().appendRow([new Date(), name, mode, score, total, accuracy, streak]);
+    var candidate = { score: score, accuracy: accuracy, streak: streak };
+    var nameKey = name.toLowerCase();
+
+    var sh = sheet_();
+    var last = sh.getLastRow();
+    var bestRow = 0;
+    var best = null;
+    if (last >= 2) {
+      var values = sh.getRange(2, 1, last - 1, HEADERS.length).getValues();
+      for (var i = 0; i < values.length; i++) {
+        var v = values[i];
+        var rowName = String(v[1] || '').replace(/\s+/g, ' ').trim();
+        if (!rowName || rowName.toLowerCase() !== nameKey) continue;
+        if (normMode_(v[2]) !== mode) continue;
+        var rec = {
+          score: Number(v[3]) || 0,
+          total: Number(v[4]) || 10,
+          accuracy: Number(v[5]) || 0,
+          streak: Number(v[6]) || 0
+        };
+        if (isBetter_(rec, best)) { best = rec; bestRow = i + 2; }
+      }
+    }
+
+    var updated = false;
+    if (!bestRow) {
+      sh.appendRow([new Date(), name, mode, score, total, accuracy, streak]);
+      updated = true;
+    } else if (isBetter_(candidate, best)) {
+      sh.getRange(bestRow, 1, 1, HEADERS.length).setValues([[new Date(), name, mode, score, total, accuracy, streak]]);
+      updated = true;
+    }
+
+    var kept = updated ? { score: score, total: total, accuracy: accuracy, streak: streak } : best;
     var t = top_('all');
-    return reply_({ ok: true, saved: { name: name, mode: mode, score: score, total: total, accuracy: accuracy, streak: streak }, players: t.players, ranking: t.rows });
+    return reply_({
+      ok: true,
+      updated: updated,
+      saved: { name: name, mode: mode, score: kept.score, total: kept.total, accuracy: kept.accuracy, streak: kept.streak },
+      players: t.players,
+      ranking: t.rows
+    });
   } catch (err2) {
     return reply_({ ok: false, error: String(err2) });
+  } finally {
+    try { lock.releaseLock(); } catch (ignore2) {}
   }
 }
 
