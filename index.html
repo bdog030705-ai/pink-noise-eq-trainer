@@ -562,7 +562,7 @@
       font-size: 0.8rem;
     }
     .ch-row.me { outline: 1px solid rgba(255, 214, 92, 0.65); }
-    .ch-rank { font-weight: 800; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+    .ch-rank { font-weight: 800; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; font-size: 0.95rem; }
     .ch-row.r1 .ch-rank { color: #ffd65c; }
     .ch-row.r2 .ch-rank { color: #cfd8e6; }
     .ch-row.r3 .ch-rank { color: #d99a5b; }
@@ -1679,7 +1679,7 @@
         btn.addEventListener("click", function () { handleCompAnswer(o.key, btn); });
         grid.appendChild(btn);
       });
-      $("btnReveal").style.display = compRevealed ? "none" : "";
+      $("btnReveal").style.display = (compRevealed || CH.active) ? "none" : "";
     }
 
     function handleCompAnswer(key, btn) {
@@ -1810,6 +1810,7 @@
       $("chMode").disabled = locked;
       $("chStart").disabled = locked;
       $("btnNext").style.display = locked ? "none" : "";
+      $("btnReveal").style.display = (locked || compRevealed) ? "none" : "";
       $("tabChallenge").classList.toggle("locked", locked);
     }
 
@@ -2113,6 +2114,7 @@
     $("btnAB").addEventListener("click", toggleAB);
 
     $("btnNext").addEventListener("click", function () {
+      if (CH.active) return;
       if (S.mode === "eq") newEqQuestion();
       else newCompQuestion();
       if (!S.isPlaying) startPlayback();
