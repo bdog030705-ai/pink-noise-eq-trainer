@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>주파수 청음 훈련 · Pink Noise EQ Trainer</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1f242e;
+      --border: #2a303d;
+      --text: #eef1f7;
+      --muted: #8b95a7;
+      --accent: #4f8cff;
+      --accent-glow: rgba(79, 140, 255, 0.25);
+      --eq-on: #ff9f43;
+      --eq-glow: rgba(255, 159, 67, 0.22);
+      --good: #2ecc71;
+      --bad: #ff5c6c;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--panel-2);
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .stat-val {
+      font-size: 1.2rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .controls-row { grid-template-columns: 1fr; }
+    }
+
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    select {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .transport {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    button:active { transform: scale(0.97); }
+
+    .btn-play {
+      flex: 1;
+      min-width: 130px;
+      padding: 13px 16px;
+      font-size: 0.95rem;
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 14px var(--accent-glow);
+    }
+    .btn-play.playing {
+      background: #e74c3c;
+      box-shadow: 0 4px 14px rgba(231, 76, 60, 0.25);
+    }
+
+    .btn-ab {
+      flex: 1;
+      min-width: 140px;
+      padding: 13px 16px;
+      font-size: 0.95rem;
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-ab.eq-active {
+      background: var(--eq-on);
+      color: #111;
+      border-color: var(--eq-on);
+      box-shadow: 0 4px 14px var(--eq-glow);
+    }
+
+    .btn-next {
+      padding: 13px 16px;
+      font-size: 0.9rem;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .vol-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .vol-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+
+    .feedback {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .feedback.good { border: 1px solid rgba(46, 204, 113, 0.5); color: var(--good); }
+    .feedback.bad { border: 1px solid rgba(255, 92, 108, 0.5); color: var(--bad); }
+
+    .freq-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+      gap: 8px;
+    }
+
+    .freq-btn {
+      padding: 12px 6px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .freq-btn span.unit {
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .freq-btn.correct {
+      background: rgba(46, 204, 113, 0.18);
+      border-color: var(--good);
+      color: var(--good);
+    }
+    .freq-btn.wrong {
+      background: rgba(255, 92, 108, 0.18);
+      border-color: var(--bad);
+      color: var(--bad);
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .btn-reset {
+      font-size: 0.75rem;
+      padding: 5px 10px;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .weak-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 6px;
+    }
+    .weak-item {
+      background: var(--panel-2);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 0.76rem;
+      display: flex;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
+    }
+    .hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🎧 핑크 노이즈 주파수 훈련</h1>
+      <span class="badge">이어폰/헤드폰 권장</span>
+    </header>
+
+    <section class="stats">
+      <div class="stat-box">
+        <div class="stat-label">정답률</div>
+        <div class="stat-val" id="statAcc">0%</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">연속 정답</div>
+        <div class="stat-val" id="statStreak">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">푼 문제</div>
+        <div class="stat-val" id="statTotal">0</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="controls-row">
+        <label class="field">
+          밴드 수
+          <select id="bandMode">
+            <option value="10">10밴드 (옥타브)</option>
+            <option value="15">15밴드 (2/3 옥타브)</option>
+            <option value="31">31밴드 (1/3 옥타브 GEQ)</option>
+          </select>
+        </label>
+        <label class="field">
+          EQ 방향
+          <select id="dirMode">
+            <option value="boost">부스트 (+)</option>
+            <option value="cut">컷 (-)</option>
+            <option value="both">혼합 (±)</option>
+          </select>
+        </label>
+        <label class="field">
+          게인 폭 (난이도)
+          <select id="gainMode">
+            <option value="12">±12 dB (입문)</option>
+            <option value="9" selected>±9 dB (실전)</option>
+            <option value="6">±6 dB (고급)</option>
+            <option value="3">±3 dB (마스터)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="transport">
+        <button class="btn-play" id="btnPlay">▶ 재생</button>
+        <button class="btn-ab eq-active" id="btnAB">EQ: ON</button>
+        <button class="btn-next" id="btnNext">다음 문제 ↻</button>
+      </div>
+
+      <div class="vol-row">
+        <span>볼륨</span>
+        <input type="range" id="volSlider" min="0" max="1" step="0.01" value="0.45" />
+        <span id="volLabel">45%</span>
+      </div>
+    </section>
+
+    <div class="feedback" id="feedback">
+      <span id="feedbackText">재생을 누르고 부스트/컷된 주파수를 골라보세요.</span>
+    </div>
+
+    <section class="card">
+      <div class="freq-grid" id="freqGrid"></div>
+    </section>
+
+    <section class="card">
+      <div class="history-header">
+        <span>대역별 정답률 기록</span>
+        <button class="btn-reset" id="btnReset">기록 초기화</button>
+      </div>
+      <div class="weak-list" id="weakList"></div>
+    </section>
+
+    <div class="hint">단축키(PC): Space 재생/정지 · B Bypass 전환 · N 다음 문제</div>
+  </div>
+
+  <script>
+    const BANDS = {
+      10: [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
+      15: [25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000, 16000],
+      31: [
+        20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160,
+        200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
+        2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000
+      ]
+    };
+
+    const Q_BY_BAND = { 10: 2.4, 15: 3.5, 31: 5.5 };
+
+    let ctx = null;
+    let noiseNode = null;
+    let eqNode = null;
+    let masterGain = null;
+    let pinkBuffer = null;
+
+    let isPlaying = false;
+    let eqEnabled = true;
+    let targetFreq = 1000;
+    let targetGain = 9;
+    let answered = false;
+
+    const STORAGE_KEY = "pink_eq_trainer_stats_v1";
+    let stats = loadStats();
+
+    function loadStats() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return { total: 0, correct: 0, streak: 0, byFreq: {} };
+    }
+
+    function saveStats() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stats)); } catch (_) {}
+    }
+
+    function fmtFreq(f) {
+      if (f >= 1000) {
+        const k = f / 1000;
+        return { num: Number.isInteger(k) ? String(k) : String(k), unit: "kHz" };
+      }
+      return { num: String(f), unit: "Hz" };
+    }
+
+    function fmtFreqText(f) {
+      const { num, unit } = fmtFreq(f);
+      return `${num} ${unit}`;
+    }
+
+    function initAudio() {
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        ctx = new AudioCtx();
+
+        // 4초 분량의 핑크 노이즈 버퍼 생성 (Paul Kellet 필터)
+        const seconds = 4;
+        const length = ctx.sampleRate * seconds;
+        pinkBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
+        const data = pinkBuffer.getChannelData(0);
+
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+          b6 = white * 0.115926;
+        }
+
+        eqNode = ctx.createBiquadFilter();
+        eqNode.type = "peaking";
+
+        masterGain = ctx.createGain();
+        masterGain.gain.value = getMasterLevel();
+
+        eqNode.connect(masterGain);
+        masterGain.connect(ctx.destination);
+      }
+      if (ctx.state === "suspended") ctx.resume();
+    }
+
+    function getMasterLevel() {
+      const v = parseFloat(document.getElementById("volSlider").value);
+      return v * 0.55;
+    }
+
+    function startNoise() {
+      initAudio();
+      stopNoiseNodes();
+      noiseNode = ctx.createBufferSource();
+      noiseNode.buffer = pinkBuffer;
+      noiseNode.loop = true;
+      noiseNode.connect(eqNode);
+      applyEQ();
+      noiseNode.start();
+      isPlaying = true;
+      updatePlayBtn();
+    }
+
+    function stopNoiseNodes() {
+      if (noiseNode) {
+        try { noiseNode.stop(); } catch (_) {}
+        try { noiseNode.disconnect(); } catch (_) {}
+        noiseNode = null;
+      }
+    }
+
+    function stopNoise() {
+      stopNoiseNodes();
+      isPlaying = false;
+      updatePlayBtn();
+    }
+
+    function applyEQ() {
+      if (!ctx || !eqNode) return;
+      const bandKey = document.getElementById("bandMode").value;
+      const now = ctx.currentTime;
+      eqNode.frequency.setTargetAtTime(targetFreq, now, 0.015);
+      eqNode.Q.setTargetAtTime(Q_BY_BAND[bandKey] || 3.0, now, 0.015);
+      eqNode.gain.setTargetAtTime(eqEnabled ? targetGain : 0, now, 0.015);
+    }
+
+    function newQuestion() {
+      const bandKey = document.getElementById("bandMode").value;
+      const dir = document.getElementById("dirMode").value;
+      const mag = parseFloat(document.getElementById("gainMode").value);
+      const list = BANDS[bandKey];
+
+      let nextFreq = list[Math.floor(Math.random() * list.length)];
+      if (list.length > 1 && nextFreq === targetFreq) {
+        nextFreq = list[(list.indexOf(nextFreq) + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length];
+      }
+      targetFreq = nextFreq;
+
+      let sign = 1;
+      if (dir === "cut") sign = -1;
+      else if (dir === "both") sign = Math.random() < 0.5 ? 1 : -1;
+      targetGain = sign * mag;
+
+      answered = false;
+      eqEnabled = true;
+      updateABBtn();
+      applyEQ();
+      renderGrid();
+      setFeedback("", "문제가 출제되었습니다. A/B를 눌러 비교해 보세요.");
+    }
+
+    function setFeedback(type, msg) {
+      const el = document.getElementById("feedback");
+      el.className = "feedback" + (type ? " " + type : "");
+      document.getElementById("feedbackText").textContent = msg;
+    }
+
+    function renderGrid() {
+      const bandKey = document.getElementById("bandMode").value;
+      const list = BANDS[bandKey];
+      const grid = document.getElementById("freqGrid");
+      grid.innerHTML = "";
+
+      list.forEach((f) => {
+        const { num, unit } = fmtFreq(f);
+        const btn = document.createElement("button");
+        btn.className = "freq-btn";
+        btn.dataset.freq = f;
+        btn.innerHTML = `<span>${num}</span><span class="unit">${unit}</span>`;
+        btn.addEventListener("click", () => handleGuess(f, btn));
+        grid.appendChild(btn);
+      });
+    }
+
+    function handleGuess(freq, btn) {
+      if (!isPlaying) startNoise();
+
+      if (answered) {
+        // 정답 확인 후에는 해당 대역을 미리 들어볼 수 있게 동작
+        targetFreq = freq;
+        eqEnabled = true;
+        updateABBtn();
+        applyEQ();
+        setFeedback("", `미리듣기: ${fmtFreqText(freq)} (${targetGain > 0 ? "+" : ""}${targetGain} dB)`);
+        return;
+      }
+
+      answered = true;
+      stats.total += 1;
+      if (!stats.byFreq[targetFreq]) stats.byFreq[targetFreq] = { ok: 0, total: 0 };
+      stats.byFreq[targetFreq].total += 1;
+
+      const allBtns = document.querySelectorAll(".freq-btn");
+      allBtns.forEach((b) => {
+        if (parseFloat(b.dataset.freq) === targetFreq) b.classList.add("correct");
+      });
+
+      const signStr = targetGain > 0 ? `+${targetGain}` : `${targetGain}`;
+      if (freq === targetFreq) {
+        stats.correct += 1;
+        stats.streak += 1;
+        stats.byFreq[targetFreq].ok += 1;
+        setFeedback("good", `정답! ${fmtFreqText(targetFreq)} (${signStr} dB) — 다른 버튼을 누르면 비교 청음됩니다.`);
+      } else {
+        stats.streak = 0;
+        btn.classList.add("wrong");
+        setFeedback("bad", `오답! 고른 값: ${fmtFreqText(freq)} / 정답: ${fmtFreqText(targetFreq)} (${signStr} dB)`);
+      }
+
+      saveStats();
+      renderStats();
+    }
+
+    function renderStats() {
+      const acc = stats.total ? Math.round((stats.correct / stats.total) * 100) : 0;
+      document.getElementById("statAcc").textContent = `${acc}%`;
+      document.getElementById("statStreak").textContent = stats.streak;
+      document.getElementById("statTotal").textContent = stats.total;
+
+      const weakList = document.getElementById("weakList");
+      weakList.innerHTML = "";
+      const entries = Object.entries(stats.byFreq)
+        .map(([f, v]) => ({ f: parseFloat(f), ok: v.ok, total: v.total }))
+        .sort((a, b) => a.f - b.f);
+
+      if (!entries.length) {
+        weakList.innerHTML = `<span style="color:var(--muted);font-size:0.8rem;">아직 기록이 없습니다.</span>`;
+        return;
+      }
+
+      entries.forEach((item) => {
+        const pct = Math.round((item.ok / item.total) * 100);
+        const div = document.createElement("div");
+        div.className = "weak-item";
+        div.innerHTML = `<span>${fmtFreqText(item.f)}</span><span style="color:${pct < 60 ? 'var(--bad)' : 'var(--good)'}">${pct}% (${item.ok}/${item.total})</span>`;
+        weakList.appendChild(div);
+      });
+    }
+
+    function updatePlayBtn() {
+      const btn = document.getElementById("btnPlay");
+      btn.textContent = isPlaying ? "■ 정지" : "▶ 재생";
+      btn.classList.toggle("playing", isPlaying);
+    }
+
+    function updateABBtn() {
+      const btn = document.getElementById("btnAB");
+      btn.textContent = eqEnabled ? "EQ: ON" : "BYPASS (원음)";
+      btn.classList.toggle("eq-active", eqEnabled);
+    }
+
+    document.getElementById("btnPlay").addEventListener("click", () => {
+      if (isPlaying) stopNoise();
+      else startNoise();
+    });
+
+    document.getElementById("btnAB").addEventListener("click", () => {
+      eqEnabled = !eqEnabled;
+      updateABBtn();
+      applyEQ();
+    });
+
+    document.getElementById("btnNext").addEventListener("click", () => {
+      newQuestion();
+      if (!isPlaying) startNoise();
+    });
+
+    document.getElementById("volSlider").addEventListener("input", (e) => {
+      const pct = Math.round(parseFloat(e.target.value) * 100);
+      document.getElementById("volLabel").textContent = `${pct}%`;
+      if (masterGain && ctx) {
+        masterGain.gain.setTargetAtTime(getMasterLevel(), ctx.currentTime, 0.02);
+      }
+    });
+
+    ["bandMode", "dirMode", "gainMode"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", () => newQuestion());
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      stats = { total: 0, correct: 0, streak: 0, byFreq: {} };
+      saveStats();
+      renderStats();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        document.getElementById("btnPlay").click();
+      } else if (e.key.toLowerCase() === "b") {
+        document.getElementById("btnAB").click();
+      } else if (e.key.toLowerCase() === "n") {
+        document.getElementById("btnNext").click();
+      }
+    });
+
+    renderStats();
+    newQuestion();
+  </script>
+</body>
+</html>
