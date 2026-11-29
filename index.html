@@ -2645,10 +2645,20 @@
       bus.connect(hp); hp.connect(ls); ls.connect(hs); hs.connect(off.destination);
       build(E, bus, off, sampleRate);
       return off.startRendering().then(function (buffer) {
+        softClipPeaks(buffer, 0.62);
         loudnessMatch(buffer, 0.105, 0.85);
         applyEdgeFade(buffer, 0.01);
         return buffer;
       });
+    }
+
+    /* 타격형 트랙의 피크만 부드럽게 다듬어 라우드니스를 다른 트랙과 맞춘다 */
+    function softClipPeaks(buffer, knee) {
+      const k = knee || 0.62;
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const d = buffer.getChannelData(c);
+        for (let i = 0; i < d.length; i++) d[i] = k * Math.tanh(d[i] / k);
+      }
     }
 
     /* ── #2 드럼 & 퍼커션 그루브 (110BPM) ── */
