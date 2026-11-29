@@ -1,0 +1,31 @@
+      sh.getRange(bestRow, 1, 1, HEADERS.length).setValues([[new Date(), name, mode, score, total, accuracy, streak]]);
+      updated = true;
+    }
+
+    var kept = updated ? { score: score, total: total, accuracy: accuracy, streak: streak } : best;
+    var t = top_('all');
+    return reply_({
+      ok: true,
+      updated: updated,
+      saved: { name: name, mode: mode, score: kept.score, total: kept.total, accuracy: kept.accuracy, streak: kept.streak },
+      players: t.players,
+      ranking: t.rows
+    });
+  } catch (err2) {
+    return reply_({ ok: false, error: String(err2) });
+  } finally {
+    try { lock.releaseLock(); } catch (ignore2) {}
+  }
+}
+
+/** 최초 1회 실행: 시트 시간대(서울)와 열 서식 정리 */
+function setup() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  ss.setSpreadsheetTimeZone(TIMEZONE);
+  var sh = sheet_();
+  sh.setFrozenRows(1);
+  sh.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
+  if (sh.getMaxRows() > 1) {
+    sh.getRange(2, 1, sh.getMaxRows() - 1, 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
+  }
+}

@@ -1,0 +1,54 @@
+/**
+ * 사운드 귀 훈련 — 실시간 랭킹 API (Google Sheets 연동, 무료)
+ *   GET  ?mode=all|eq|comp|pitch|db|pan|reverb|delay  → TOP 10 랭킹 JSON (modes 필드에 현재 허용 모드 목록 포함)
+ *   POST {name, mode, score, total, streak}
+ *        → (닉네임, 모드)별 행은 하나만 유지하고, 더 높은 기록일 때만 덮어쓴 뒤 랭킹 JSON
+ * 배포: 웹 앱 · 실행 주체 "나" · 액세스 권한 "모든 사용자"
+ */
+var SHEET_NAME = 'rankings';
+var HEADERS = ['timestamp', 'name', 'mode', 'score', 'total', 'accuracy', 'streak'];
+var TOP_N = 10;
+var TIMEZONE = 'Asia/Seoul';
+var MODES = ['eq', 'comp', 'pitch', 'db', 'pan', 'reverb', 'delay'];
+
+/** 모드 정규화: eq / comp / pitch / db / pan / reverb / delay 만 허용, 그 외에는 eq 로 폴백 */
+function normMode_(v) {
+  var m = String(v == null ? '' : v).trim().toLowerCase();
+  return MODES.indexOf(m) >= 0 ? m : 'eq';
+}
+
+function sheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
+  if (String(sh.getRange(1, 1).getValue()) !== HEADERS[0]) {
+    sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  }
+  return sh;
+}
+
+function rows_() {
+  var sh = sheet_();
+  var last = sh.getLastRow();
+  if (last < 2) return [];
+  var values = sh.getRange(2, 1, last - 1, HEADERS.length).getValues();
+  var out = [];
+  for (var i = 0; i < values.length; i++) {
+    var v = values[i];
+    var name = String(v[1] || '').trim();
+    if (!name) continue;
+    out.push({
+      name: name,
+      mode: normMode_(v[2]),
+      score: Number(v[3]) || 0,
+      total: Number(v[4]) || 10,
+      accuracy: Number(v[5]) || 0,
+      streak: Number(v[6]) || 0,
+      time: (v[0] instanceof Date) ? Utilities.formatDate(v[0], TIMEZONE, 'MM-dd HH:mm') : String(v[0] || '')
+    });
+  }
+  return out;
+}
+
+/** a 가 b 보다 더 높은 기록인가 (score → accuracy → streak 순) */
+function isBetter_(a, b) {
+  if (!b) return true;

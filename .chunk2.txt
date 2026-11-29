@@ -1,0 +1,37 @@
+    var name = String(body.name || p.name || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 12);
+    var mode = normMode_(body.mode !== undefined ? body.mode : p.mode);
+    var total = Math.max(1, Math.min(50, Number(body.total || p.total) || 10));
+    var score = Number(body.score !== undefined ? body.score : p.score);
+    var streak = Math.max(0, Math.min(total, Number(body.streak || p.streak) || 0));
+    if (!name) return reply_({ ok: false, error: 'name required' });
+    if (!isFinite(score) || score < 0 || score > total) return reply_({ ok: false, error: 'score out of range' });
+    var accuracy = Math.round(score / total * 100);
+    var candidate = { score: score, accuracy: accuracy, streak: streak };
+    var nameKey = name.toLowerCase();
+
+    var sh = sheet_();
+    var last = sh.getLastRow();
+    var bestRow = 0;
+    var best = null;
+    if (last >= 2) {
+      var values = sh.getRange(2, 1, last - 1, HEADERS.length).getValues();
+      for (var i = 0; i < values.length; i++) {
+        var v = values[i];
+        var rowName = String(v[1] || '').replace(/\s+/g, ' ').trim();
+        if (!rowName || rowName.toLowerCase() !== nameKey) continue;
+        if (normMode_(v[2]) !== mode) continue;
+        var rec = {
+          score: Number(v[3]) || 0,
+          total: Number(v[4]) || 10,
+          accuracy: Number(v[5]) || 0,
+          streak: Number(v[6]) || 0
+        };
+        if (isBetter_(rec, best)) { best = rec; bestRow = i + 2; }
+      }
+    }
+
+    var updated = false;
+    if (!bestRow) {
+      sh.appendRow([new Date(), name, mode, score, total, accuracy, streak]);
+      updated = true;
+    } else if (isBetter_(candidate, best)) {

@@ -1,0 +1,51 @@
+  if (a.score !== b.score) return a.score > b.score;
+  if (a.accuracy !== b.accuracy) return a.accuracy > b.accuracy;
+  return a.streak > b.streak;
+}
+
+function top_(mode) {
+  var list = rows_().filter(function (r) { return !mode || mode === 'all' || r.mode === mode; });
+  var best = {};
+  list.forEach(function (r) {
+    var k = r.name.toLowerCase() + '|' + r.mode;
+    if (isBetter_(r, best[k])) best[k] = r;
+  });
+  var arr = Object.keys(best).map(function (k) { return best[k]; });
+  arr.sort(function (a, b) {
+    return (b.score - a.score) || (b.accuracy - a.accuracy) || (b.streak - a.streak) || (a.time < b.time ? -1 : 1);
+  });
+  return { players: arr.length, rows: arr.slice(0, TOP_N) };
+}
+
+function reply_(obj, callback) {
+  var body = JSON.stringify(obj);
+  if (callback) {
+    return ContentService.createTextOutput(callback + '(' + body + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  var mode = p.mode || 'all';
+  try {
+    var t = top_(mode);
+    return reply_({ ok: true, mode: mode, modes: MODES, players: t.players, updated: Utilities.formatDate(new Date(), TIMEZONE, 'MM-dd HH:mm:ss'), ranking: t.rows }, p.callback);
+  } catch (err) {
+    return reply_({ ok: false, error: String(err) }, p.callback);
+  }
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.tryLock(5000);
+  } catch (lockErr) {
+    return reply_({ ok: false, error: 'lock failed: ' + String(lockErr) });
+  }
+  try {
+    var body = {};
+    if (e && e.postData && e.postData.contents) {
+      try { body = JSON.parse(e.postData.contents); } catch (ignore) { body = {}; }
+    }
+    var p = (e && e.parameter) || {};
