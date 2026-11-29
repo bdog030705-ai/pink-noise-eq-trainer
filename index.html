@@ -2458,11 +2458,9 @@
         if (CH.active) {
           clearPianoMarks();
           updatePitchHint();
-        } else if (!pitchQ) {
-          newPitchQuestion(true);
         } else {
-          clearPianoMarks();
-          updatePitchHint();
+          // 탭에 들어올 때마다 새 문제 (이전에 답한 문제가 남아 있지 않도록)
+          newPitchQuestion(true);
         }
         renderPitchStats();
       }
