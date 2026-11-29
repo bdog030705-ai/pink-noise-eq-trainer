@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>주파수 청음 훈련 · Pink Noise EQ Trainer</title>
+  <meta name="theme-color" content="#0f1115" />
+  <title>🎧 사운드 귀 훈련 · EQ & 컴프레서</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -16,6 +17,8 @@
       --accent-glow: rgba(79, 140, 255, 0.25);
       --eq-on: #ff9f43;
       --eq-glow: rgba(255, 159, 67, 0.22);
+      --comp-on: #37d3c0;
+      --comp-glow: rgba(55, 211, 192, 0.22);
       --good: #2ecc71;
       --bad: #ff5c6c;
     }
@@ -24,6 +27,7 @@
     body {
       margin: 0;
       padding: 16px;
+      padding-bottom: 40px;
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -35,15 +39,16 @@
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
 
     header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 10px;
       flex-wrap: wrap;
+      padding: 4px 2px 0;
     }
 
     h1 {
@@ -52,15 +57,60 @@
       font-weight: 700;
       letter-spacing: -0.02em;
     }
+    h1 .h1-sub {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0;
+    }
+    .sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
 
     .badge {
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       color: var(--muted);
       background: var(--panel);
       border: 1px solid var(--border);
       padding: 4px 10px;
       border-radius: 999px;
+      white-space: nowrap;
     }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .tab {
+      padding: 12px 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .tab .tab-sub {
+      font-size: 0.66rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      opacity: 0.8;
+    }
+    .tab.active {
+      color: #fff;
+      background: linear-gradient(180deg, #242b38, #1b202a);
+      border-color: #3a4457;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    #tabEq.active { border-color: rgba(255, 159, 67, 0.6); box-shadow: 0 4px 16px var(--eq-glow); }
+    #tabComp.active { border-color: rgba(55, 211, 192, 0.6); box-shadow: 0 4px 16px var(--comp-glow); }
 
     .card {
       background: var(--panel);
@@ -69,6 +119,8 @@
       padding: 14px;
     }
 
+    .panel-hidden { display: none !important; }
+
     .stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -76,8 +128,9 @@
     }
 
     .stat-box {
-      background: var(--panel-2);
-      border-radius: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
       padding: 10px 12px;
       text-align: center;
     }
@@ -98,11 +151,13 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 0;
     }
+    .controls-row.two { grid-template-columns: 1fr 1fr; }
 
     @media (max-width: 560px) {
       .controls-row { grid-template-columns: 1fr; }
+      .controls-row.two { grid-template-columns: 1fr; }
     }
 
     label.field {
@@ -113,7 +168,7 @@
       color: var(--muted);
     }
 
-    select {
+    select, input[type="file"] {
       width: 100%;
       background: var(--panel-2);
       color: var(--text);
@@ -121,14 +176,35 @@
       border-radius: 8px;
       padding: 8px 10px;
       font-size: 0.88rem;
+      font-family: inherit;
       outline: none;
     }
+    input[type="file"] { padding: 7px 8px; font-size: 0.78rem; color: var(--muted); }
+    input[type="file"]::file-selector-button {
+      background: #2b3240;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      margin-right: 8px;
+      font-family: inherit;
+      font-size: 0.78rem;
+    }
+
+    .source-note {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 8px;
+      min-height: 1em;
+    }
+    .source-note.warn { color: var(--bad); }
 
     .transport {
       display: flex;
       gap: 10px;
       align-items: center;
       flex-wrap: wrap;
+      margin-top: 12px;
     }
 
     button {
@@ -140,6 +216,7 @@
       transition: transform 0.08s ease, background 0.15s ease, box-shadow 0.15s ease;
     }
     button:active { transform: scale(0.97); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     .btn-play {
       flex: 1;
@@ -163,12 +240,19 @@
       background: var(--panel-2);
       color: var(--muted);
       border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
     }
     .btn-ab.eq-active {
       background: var(--eq-on);
       color: #111;
       border-color: var(--eq-on);
       box-shadow: 0 4px 14px var(--eq-glow);
+    }
+    .btn-ab.comp-active {
+      background: var(--comp-on);
+      color: #06211d;
+      border-color: var(--comp-on);
+      box-shadow: 0 4px 14px var(--comp-glow);
     }
 
     .btn-next {
@@ -178,6 +262,18 @@
       color: var(--text);
       border: 1px solid var(--border);
     }
+
+    .btn-ghost {
+      width: 100%;
+      margin-top: 10px;
+      padding: 9px 12px;
+      font-size: 0.8rem;
+      background: transparent;
+      color: var(--muted);
+      border: 1px dashed var(--border);
+      border-radius: 9px;
+    }
+    .btn-ghost:hover { color: var(--text); }
 
     .vol-row {
       display: flex;
@@ -190,22 +286,51 @@
     .vol-row input[type="range"] {
       flex: 1;
       accent-color: var(--accent);
+      min-width: 0;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .switch input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--comp-on);
+    }
+    .makeup-read {
+      font-size: 0.72rem;
+      color: var(--comp-on);
+      font-variant-numeric: tabular-nums;
     }
 
     .feedback {
-      min-height: 44px;
+      min-height: 46px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       padding: 10px 14px;
       border-radius: 10px;
-      background: var(--panel-2);
+      background: var(--panel);
+      border: 1px solid var(--border);
       font-size: 0.9rem;
       font-weight: 600;
     }
-    .feedback.good { border: 1px solid rgba(46, 204, 113, 0.5); color: var(--good); }
-    .feedback.bad { border: 1px solid rgba(255, 92, 108, 0.5); color: var(--bad); }
+    .feedback.good { border-color: rgba(46, 204, 113, 0.5); color: var(--good); }
+    .feedback.bad { border-color: rgba(255, 92, 108, 0.5); color: var(--bad); }
+    .feedback.neutral { color: var(--muted); font-weight: 500; }
 
     .freq-grid {
       display: grid;
@@ -242,6 +367,76 @@
       color: var(--bad);
     }
 
+    .answer-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+      gap: 8px;
+    }
+    .answer-btn {
+      padding: 15px 8px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.88rem;
+      line-height: 1.25;
+    }
+    .answer-btn.correct {
+      background: rgba(46, 204, 113, 0.18);
+      border-color: var(--good);
+      color: var(--good);
+    }
+    .answer-btn.wrong {
+      background: rgba(255, 92, 108, 0.18);
+      border-color: var(--bad);
+      color: var(--bad);
+    }
+    .answer-btn:disabled { cursor: default; }
+
+    .meter-block {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      transition: opacity 0.2s ease;
+    }
+    .meter-block.locked { opacity: 0.55; }
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .meter-head b { color: var(--text); font-weight: 600; }
+    .meter {
+      position: relative;
+      height: 14px;
+      border-radius: 7px;
+      background: #0b0e13;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2ecc71 0%, #f1c40f 55%, #ff5c6c 88%);
+      transition: width 0.07s linear;
+    }
+    .meter-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.62rem;
+      color: #5b6577;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+    .meter-foot {
+      margin-top: 6px;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
     .history-header {
       display: flex;
       justify-content: space-between;
@@ -261,7 +456,7 @@
 
     .weak-list {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
       gap: 6px;
     }
     .weak-item {
@@ -271,65 +466,54 @@
       font-size: 0.76rem;
       display: flex;
       justify-content: space-between;
+      gap: 6px;
       font-variant-numeric: tabular-nums;
     }
     .hint {
-      font-size: 0.76rem;
+      font-size: 0.72rem;
       color: var(--muted);
       text-align: center;
+      padding: 0 8px 8px;
+    }
+    .hint kbd {
+      font-family: inherit;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0 4px;
+      font-size: 0.7rem;
     }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <h1>🎧 핑크 노이즈 주파수 훈련</h1>
+      <div>
+        <h1>🎧 사운드 귀 훈련 <span class="h1-sub">EQ &amp; 컴프레서</span></h1>
+        <div class="sub">핑크 노이즈 · 내장 트랙 · 내 음원으로 듣고 맞히기</div>
+      </div>
       <span class="badge">이어폰/헤드폰 권장</span>
     </header>
 
-    <section class="stats">
-      <div class="stat-box">
-        <div class="stat-label">정답률</div>
-        <div class="stat-val" id="statAcc">0%</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-label">연속 정답</div>
-        <div class="stat-val" id="statStreak">0</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-label">푼 문제</div>
-        <div class="stat-val" id="statTotal">0</div>
-      </div>
-    </section>
+    <nav class="tabs">
+      <button class="tab active" id="tabEq" data-mode="eq">🎛️ 주파수 훈련<span class="tab-sub">EQ</span></button>
+      <button class="tab" id="tabComp" data-mode="comp">🎚️ 컴프레서 훈련<span class="tab-sub">COMPRESSOR</span></button>
+    </nav>
 
     <section class="card">
-      <div class="controls-row">
-        <label class="field">
-          밴드 수
-          <select id="bandMode">
-            <option value="10">10밴드 (옥타브)</option>
-            <option value="15">15밴드 (2/3 옥타브)</option>
-            <option value="31">31밴드 (1/3 옥타브 GEQ)</option>
+      <div class="controls-row two">
+        <label class="field">음원
+          <select id="sourceMode">
+            <option value="pink">핑크 노이즈</option>
+            <option value="loop">무료 내장 트랙 (드럼·베이스·코드)</option>
+            <option value="file">내 음원 파일 (MP3/WAV)</option>
           </select>
         </label>
-        <label class="field">
-          EQ 방향
-          <select id="dirMode">
-            <option value="boost">부스트 (+)</option>
-            <option value="cut">컷 (-)</option>
-            <option value="both">혼합 (±)</option>
-          </select>
-        </label>
-        <label class="field">
-          게인 폭 (난이도)
-          <select id="gainMode">
-            <option value="12">±12 dB (입문)</option>
-            <option value="9" selected>±9 dB (실전)</option>
-            <option value="6">±6 dB (고급)</option>
-            <option value="3">±3 dB (마스터)</option>
-          </select>
+        <label class="field" id="fileField" style="display:none">내 음원 파일
+          <input type="file" id="fileInput" accept="audio/*" />
         </label>
       </div>
+      <div class="source-note" id="sourceNote"></div>
 
       <div class="transport">
         <button class="btn-play" id="btnPlay">▶ 재생</button>
@@ -342,28 +526,157 @@
         <input type="range" id="volSlider" min="0" max="1" step="0.01" value="0.45" />
         <span id="volLabel">45%</span>
       </div>
-    </section>
 
-    <div class="feedback" id="feedback">
-      <span id="feedbackText">재생을 누르고 부스트/컷된 주파수를 골라보세요.</span>
-    </div>
-
-    <section class="card">
-      <div class="freq-grid" id="freqGrid"></div>
-    </section>
-
-    <section class="card">
-      <div class="history-header">
-        <span>대역별 정답률 기록</span>
-        <button class="btn-reset" id="btnReset">기록 초기화</button>
+      <div class="toggle-row" id="makeupRow" style="display:none">
+        <label class="switch">
+          <input type="checkbox" id="autoMakeup" checked />
+          Auto Makeup Gain (음량 자동 보정)
+        </label>
+        <span class="makeup-read" id="makeupRead"></span>
       </div>
-      <div class="weak-list" id="weakList"></div>
     </section>
 
-    <div class="hint">단축키(PC): Space 재생/정지 · B Bypass 전환 · N 다음 문제</div>
+    <!-- ══════════ EQ ══════════ -->
+    <section id="panelEq">
+      <section class="stats">
+        <div class="stat-box">
+          <div class="stat-label">정답률</div>
+          <div class="stat-val" id="statAcc">0%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">연속 정답</div>
+          <div class="stat-val" id="statStreak">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">푼 문제</div>
+          <div class="stat-val" id="statTotal">0</div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <div class="controls-row">
+          <label class="field">
+            밴드 수
+            <select id="bandMode">
+              <option value="10">10밴드 (옥타브)</option>
+              <option value="15">15밴드 (2/3 옥타브)</option>
+              <option value="31">31밴드 (1/3 옥타브 GEQ)</option>
+            </select>
+          </label>
+          <label class="field">
+            EQ 방향
+            <select id="dirMode">
+              <option value="boost">부스트 (+)</option>
+              <option value="cut">컷 (-)</option>
+              <option value="both">혼합 (±)</option>
+            </select>
+          </label>
+          <label class="field">
+            게인 폭 (난이도)
+            <select id="gainMode">
+              <option value="12">±12 dB (입문)</option>
+              <option value="9" selected>±9 dB (실전)</option>
+              <option value="6">±6 dB (고급)</option>
+              <option value="3">±3 dB (마스터)</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <div class="feedback neutral" id="feedback" style="margin-top:12px">
+        <span id="feedbackText">재생을 누르고 부스트/컷된 주파수를 골라보세요.</span>
+      </div>
+
+      <section class="card" style="margin-top:12px">
+        <div class="freq-grid" id="freqGrid"></div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <div class="history-header">
+          <span>대역별 정답률 기록</span>
+          <button class="btn-reset" id="btnReset">기록 초기화</button>
+        </div>
+        <div class="weak-list" id="weakList"></div>
+      </section>
+    </section>
+
+    <!-- ══════════ COMP ══════════ -->
+    <section id="panelComp" class="panel-hidden">
+      <section class="stats">
+        <div class="stat-box">
+          <div class="stat-label">정답률</div>
+          <div class="stat-val" id="compAcc">0%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">연속 정답</div>
+          <div class="stat-val" id="compStreak">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">푼 문제</div>
+          <div class="stat-val" id="compTotal">0</div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <div class="controls-row two">
+          <label class="field">
+            문제 유형
+            <select id="compType">
+              <option value="mixed">혼합 (모든 유형)</option>
+              <option value="presence">압축 유무 (COMP vs BYPASS)</option>
+              <option value="attack">Attack 시간 (2 / 20 / 70 ms)</option>
+              <option value="ratio">Ratio 강도 (2 / 4 / 10 : 1)</option>
+              <option value="release">Release 시간 (60 / 450 ms)</option>
+            </select>
+          </label>
+          <label class="field">
+            난이도 (Threshold)
+            <select id="compLevel">
+              <option value="-30" selected>-30 dB (표준)</option>
+              <option value="-24">-24 dB (쉬움 · 압축 많이)</option>
+              <option value="-36">-36 dB (어려움 · 압축 적게)</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <div class="feedback neutral" id="compFeedback" style="margin-top:12px">
+        <span id="compFeedbackText">재생을 누르고 압축의 차이를 들어보세요.</span>
+      </div>
+
+      <section class="card" style="margin-top:12px">
+        <div class="answer-grid" id="compAnswers"></div>
+        <button class="btn-ghost" id="btnReveal">정답 보기 · GR 미터 열기</button>
+
+        <div class="meter-block locked" id="meterBlock">
+          <div class="meter-head"><span>Gain Reduction</span><span><b id="grVal">—</b> dB</span></div>
+          <div class="meter"><div class="meter-fill" id="grFill"></div></div>
+          <div class="meter-ticks"><span>0</span><span>-6</span><span>-12</span><span>-18</span><span>-24</span></div>
+          <div class="meter-foot" id="meterFoot">정답을 고르면 GR 미터가 열립니다.</div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <div class="history-header">
+          <span>유형별 정답률 기록</span>
+          <button class="btn-reset" id="btnCompReset">기록 초기화</button>
+        </div>
+        <div class="weak-list" id="compWeakList"></div>
+      </section>
+    </section>
+
+    <div class="hint">
+      단축키(PC): <kbd>Space</kbd> 재생/정지 · <kbd>B</kbd> A/B 전환 · <kbd>N</kbd> 다음 문제
+    </div>
   </div>
 
   <script>
+  (function () {
+    "use strict";
+
+    /* ══════════════════════════════════════════════
+       상수
+    ══════════════════════════════════════════════ */
     const BANDS = {
       10: [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
       15: [25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000, 16000],
@@ -373,135 +686,634 @@
         2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000
       ]
     };
-
     const Q_BY_BAND = { 10: 2.4, 15: 3.5, 31: 5.5 };
 
-    let ctx = null;
-    let noiseNode = null;
-    let eqNode = null;
-    let masterGain = null;
-    let pinkBuffer = null;
+    const EQ_STORAGE = "pink_eq_trainer_stats_v1";
+    const COMP_STORAGE = "comp_trainer_stats_v1";
 
-    let isPlaying = false;
+    const COMP_KNEE = 8;
+    const COMP_ATTACK_OPTS = [
+      { key: "fast", v: 0.002, label: "Fast · 2ms" },
+      { key: "med", v: 0.02, label: "Med · 20ms" },
+      { key: "slow", v: 0.07, label: "Slow · 70ms" }
+    ];
+    const COMP_RATIO_OPTS = [
+      { key: "weak", v: 2, label: "약함 · 2:1" },
+      { key: "mid", v: 4, label: "중간 · 4:1" },
+      { key: "strong", v: 10, label: "강함 · 10:1" }
+    ];
+    const COMP_RELEASE_OPTS = [
+      { key: "fast", v: 0.06, label: "Fast · 60ms" },
+      { key: "slow", v: 0.45, label: "Slow · 450ms" }
+    ];
+    const COMP_TYPE_LABEL = {
+      presence: "압축 유무",
+      attack: "Attack 시간",
+      ratio: "Ratio 강도",
+      release: "Release 시간"
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+    /* ══════════════════════════════════════════════
+       전역 상태
+    ══════════════════════════════════════════════ */
+    const S = {
+      mode: "eq",          // 'eq' | 'comp'
+      sourceId: "pink",    // 'pink' | 'loop' | 'file'
+      isPlaying: false
+    };
+
+    // audio graph
+    let ctx = null;
+    let sourceNode = null;
+    let eqNode = null;
+    let preGain = null;
+    let inAnalyser = null;
+    let compNode = null;
+    let outAnalyser = null;
+    let makeupGain = null;
+    let compBus = null;
+    let dryBus = null;
+    let masterGain = null;
+    let limiter = null;
+
+    let pinkBuffer = null;
+    let loopBuffer = null;
+    let fileBuffer = null;
+    let fileName = "";
+
+    // EQ 상태
     let eqEnabled = true;
     let targetFreq = 1000;
     let targetGain = 9;
-    let answered = false;
+    let eqAnswered = false;
+    let eqStats = loadJSON(EQ_STORAGE, { total: 0, correct: 0, streak: 0, byFreq: {} });
 
-    const STORAGE_KEY = "pink_eq_trainer_stats_v1";
-    let stats = loadStats();
+    // COMP 상태
+    let compOn = true;
+    let compQ = null;
+    let compAnswered = false;
+    let compRevealed = false;
+    let compStats = loadJSON(COMP_STORAGE, { total: 0, correct: 0, streak: 0, byType: {} });
 
-    function loadStats() {
+    // meter
+    let rafId = null;
+    const inBuf = new Float32Array(2048);
+    const outBuf = new Float32Array(2048);
+    let levelSmoothed = -60;   // dB RMS (입력)
+    let grSmoothed = 0;        // dB (음수)
+    let lastMakeupShown = -999;
+
+    function loadJSON(key, fallback) {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const v = JSON.parse(raw);
+          if (v && typeof v === "object") return Object.assign({}, fallback, v);
+        }
       } catch (_) {}
-      return { total: 0, correct: 0, streak: 0, byFreq: {} };
+      return fallback;
     }
-
-    function saveStats() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stats)); } catch (_) {}
+    function saveJSON(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {}
     }
 
     function fmtFreq(f) {
       if (f >= 1000) {
         const k = f / 1000;
-        return { num: Number.isInteger(k) ? String(k) : String(k), unit: "kHz" };
+        return { num: String(k), unit: "kHz" };
       }
       return { num: String(f), unit: "Hz" };
     }
-
     function fmtFreqText(f) {
-      const { num, unit } = fmtFreq(f);
-      return `${num} ${unit}`;
+      const p = fmtFreq(f);
+      return p.num + " " + p.unit;
+    }
+
+    /* ══════════════════════════════════════════════
+       오디오 그래프
+       source → eq → preGain → inAnalyser → comp → outAnalyser → makeup → compBus ┐
+                          └──────────────────────────────────────── dryBus ───────┴→ master → limiter → out
+    ══════════════════════════════════════════════ */
+    function getMasterLevel() {
+      return parseFloat($("volSlider").value) * 1.1;
     }
 
     function initAudio() {
-      if (!ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        ctx = new AudioCtx();
+      if (ctx) {
+        if (ctx.state === "suspended") { try { ctx.resume(); } catch (_) {} }
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
 
-        // 4초 분량의 핑크 노이즈 버퍼 생성 (Paul Kellet 필터)
-        const seconds = 4;
-        const length = ctx.sampleRate * seconds;
-        pinkBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
-        const data = pinkBuffer.getChannelData(0);
+      pinkBuffer = makePinkBuffer(ctx, 4);
 
-        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-        for (let i = 0; i < length; i++) {
-          const white = Math.random() * 2 - 1;
-          b0 = 0.99886 * b0 + white * 0.0555179;
-          b1 = 0.99332 * b1 + white * 0.0750759;
-          b2 = 0.96900 * b2 + white * 0.1538520;
-          b3 = 0.86650 * b3 + white * 0.3104856;
-          b4 = 0.55000 * b4 + white * 0.5329522;
-          b5 = -0.7616 * b5 - white * 0.0168980;
-          data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
-          b6 = white * 0.115926;
+      eqNode = ctx.createBiquadFilter();
+      eqNode.type = "peaking";
+      eqNode.frequency.value = 1000;
+      eqNode.Q.value = 2.4;
+      eqNode.gain.value = 0;
+
+      preGain = ctx.createGain(); preGain.gain.value = 1;
+
+      inAnalyser = ctx.createAnalyser();
+      inAnalyser.fftSize = 2048;
+      inAnalyser.smoothingTimeConstant = 0.2;
+
+      compNode = ctx.createDynamicsCompressor();
+      compNode.threshold.value = -30;
+      compNode.knee.value = COMP_KNEE;
+      compNode.ratio.value = 1;
+      compNode.attack.value = 0.02;
+      compNode.release.value = 0.2;
+
+      outAnalyser = ctx.createAnalyser();
+      outAnalyser.fftSize = 2048;
+      outAnalyser.smoothingTimeConstant = 0.2;
+
+      makeupGain = ctx.createGain(); makeupGain.gain.value = 1;
+      compBus = ctx.createGain(); compBus.gain.value = 0;
+      dryBus = ctx.createGain(); dryBus.gain.value = 1;
+
+      masterGain = ctx.createGain(); masterGain.gain.value = getMasterLevel();
+
+      limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -1.5;
+      limiter.knee.value = 0;
+      limiter.ratio.value = 20;
+      limiter.attack.value = 0.001;
+      limiter.release.value = 0.05;
+
+      eqNode.connect(preGain);
+      preGain.connect(inAnalyser);
+      inAnalyser.connect(compNode);
+      compNode.connect(outAnalyser);
+      outAnalyser.connect(makeupGain);
+      makeupGain.connect(compBus);
+      compBus.connect(masterGain);
+
+      eqNode.connect(dryBus);
+      dryBus.connect(masterGain);
+
+      masterGain.connect(limiter);
+      limiter.connect(ctx.destination);
+
+      applyFilters();
+      applyRouting();
+      startMeterLoop();
+    }
+
+    /* ── 버퍼 생성 ───────────────────────────── */
+    function makePinkBuffer(audioCtx, seconds) {
+      const length = Math.floor(audioCtx.sampleRate * seconds);
+      const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+        b6 = white * 0.115926;
+      }
+      normalizeRMS(buffer, -16);
+      // 루프 이음매 클릭 방지
+      applyEdgeFade(buffer, 0.01);
+      return buffer;
+    }
+
+    function normalizeRMS(buffer, targetDb) {
+      let sum = 0, n = 0;
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const d = buffer.getChannelData(c);
+        for (let i = 0; i < d.length; i++) { sum += d[i] * d[i]; n++; }
+      }
+      if (!n) return;
+      const rms = Math.sqrt(sum / n);
+      if (rms < 1e-8) return;
+      const target = Math.pow(10, targetDb / 20);
+      const g = target / rms;
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const d = buffer.getChannelData(c);
+        for (let i = 0; i < d.length; i++) d[i] *= g;
+      }
+    }
+
+    function normalizePeak(buffer, targetPeak) {
+      let peak = 0;
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const d = buffer.getChannelData(c);
+        for (let i = 0; i < d.length; i++) {
+          const a = Math.abs(d[i]);
+          if (a > peak) peak = a;
+        }
+      }
+      if (peak < 1e-8) return;
+      const g = targetPeak / peak;
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const d = buffer.getChannelData(c);
+        for (let i = 0; i < d.length; i++) d[i] *= g;
+      }
+    }
+
+    function applyEdgeFade(buffer, fadeSec) {
+      const sr = buffer.sampleRate;
+      const n = Math.max(1, Math.floor(sr * fadeSec));
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const d = buffer.getChannelData(c);
+        const len = d.length;
+        for (let i = 0; i < n && i < len; i++) {
+          const k = i / n;
+          d[i] *= k;
+          d[len - 1 - i] *= k;
+        }
+      }
+    }
+
+    /* ── 내장 트랙(120BPM 4마디) 렌더링 ───────── */
+    const LOOP_BEAT = 0.5; // 120 BPM
+    const LOOP_BARS = 4;
+
+    const LOOP_CHORDS = [
+      { root: 110.00, notes: [220.00, 261.63, 329.63, 392.00] }, // Am7
+      { root: 87.31,  notes: [174.61, 220.00, 261.63, 329.63] }, // Fmaj7
+      { root: 65.41,  notes: [196.00, 246.94, 261.63, 329.63] }, // Cmaj7
+      { root: 98.00,  notes: [196.00, 246.94, 293.66, 349.23] }  // G7
+    ];
+    const KICK_BEATS = [0, 1.75, 2.5];
+    const SNARE_BEATS = [1, 3];
+    const BASS_PATTERN = [
+      { b: 0.0,  len: 0.45, mul: 1 },
+      { b: 0.75, len: 0.35, mul: 1 },
+      { b: 1.5,  len: 0.45, mul: 1.5 },
+      { b: 2.0,  len: 0.40, mul: 1 },
+      { b: 2.5,  len: 0.45, mul: 2 },
+      { b: 3.25, len: 0.35, mul: 1.5 }
+    ];
+    const CHORD_HITS = [{ b: 0, len: 1.7 }, { b: 2.5, len: 1.4 }];
+
+    async function renderBuiltInLoop(sampleRate) {
+      const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const totalBeats = LOOP_BARS * 4;
+      const dur = totalBeats * LOOP_BEAT;
+      const length = Math.round(dur * sampleRate);
+      const off = new Offline(2, length, sampleRate);
+
+      const noiseLen = Math.round(sampleRate * 1);
+      const noise = off.createBuffer(1, noiseLen, sampleRate);
+      const nd = noise.getChannelData(0);
+      for (let i = 0; i < noiseLen; i++) nd[i] = Math.random() * 2 - 1;
+
+      const master = off.createGain(); master.gain.value = 0.9; master.connect(off.destination);
+      const drums = off.createGain(); drums.gain.value = 0.95; drums.connect(master);
+      const music = off.createGain(); music.gain.value = 0.6;  music.connect(master);
+
+      const hasPan = typeof off.createStereoPanner === "function";
+      function panNode(p) {
+        if (!hasPan) return null;
+        const n = off.createStereoPanner();
+        n.pan.value = p;
+        return n;
+      }
+
+      function kick(t, vel) {
+        const o = off.createOscillator();
+        o.type = "sine";
+        o.frequency.setValueAtTime(165, t);
+        o.frequency.exponentialRampToValueAtTime(52, t + 0.07);
+        o.frequency.exponentialRampToValueAtTime(44, t + 0.24);
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vel, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.42);
+        o.connect(g); g.connect(drums);
+        o.start(t); o.stop(t + 0.46);
+
+        const c = off.createBufferSource(); c.buffer = noise;
+        const cf = off.createBiquadFilter(); cf.type = "highpass"; cf.frequency.value = 1800;
+        const cg = off.createGain();
+        cg.gain.setValueAtTime(vel * 0.22, t);
+        cg.gain.exponentialRampToValueAtTime(0.0005, t + 0.018);
+        c.connect(cf); cf.connect(cg); cg.connect(drums);
+        c.start(t); c.stop(t + 0.03);
+      }
+
+      function snare(t, vel) {
+        const n = off.createBufferSource(); n.buffer = noise;
+        const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1900; bp.Q.value = 0.9;
+        const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 650;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vel * 0.55, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.19);
+        n.connect(bp); bp.connect(hp); hp.connect(g); g.connect(drums);
+        n.start(t); n.stop(t + 0.24);
+
+        const o = off.createOscillator(); o.type = "triangle";
+        o.frequency.setValueAtTime(195, t);
+        o.frequency.exponentialRampToValueAtTime(150, t + 0.08);
+        const og = off.createGain();
+        og.gain.setValueAtTime(0.0001, t);
+        og.gain.exponentialRampToValueAtTime(vel * 0.3, t + 0.004);
+        og.gain.exponentialRampToValueAtTime(0.0005, t + 0.1);
+        o.connect(og); og.connect(drums);
+        o.start(t); o.stop(t + 0.12);
+      }
+
+      function hat(t, vel, open) {
+        const n = off.createBufferSource(); n.buffer = noise;
+        const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 7800;
+        const pk = off.createBiquadFilter(); pk.type = "peaking"; pk.frequency.value = 11000; pk.gain.value = 6; pk.Q.value = 1.2;
+        const g = off.createGain();
+        const dec = open ? 0.3 : 0.05;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vel * 0.3, t + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + dec);
+        n.connect(hp); hp.connect(pk); pk.connect(g);
+        const p = panNode(0.2);
+        if (p) { g.connect(p); p.connect(drums); } else { g.connect(drums); }
+        n.start(t); n.stop(t + dec + 0.02);
+      }
+
+      function bass(t, freq, durSec, vel) {
+        const o = off.createOscillator(); o.type = "triangle"; o.frequency.value = freq;
+        const sub = off.createOscillator(); sub.type = "sine"; sub.frequency.value = freq;
+        const subG = off.createGain(); subG.gain.value = 0.5;
+        const lp = off.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900; lp.Q.value = 0.7;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vel, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(vel * 0.55, t + Math.min(0.18, durSec * 0.5));
+        g.gain.exponentialRampToValueAtTime(0.0008, t + durSec);
+        o.connect(lp); sub.connect(subG); subG.connect(lp); lp.connect(g); g.connect(music);
+        o.start(t); sub.start(t);
+        o.stop(t + durSec + 0.02); sub.stop(t + durSec + 0.02);
+      }
+
+      function epiano(t, freq, durSec, vel, pan) {
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vel, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(Math.max(vel * 0.35, 0.0002), t + 0.28);
+        g.gain.exponentialRampToValueAtTime(0.0006, t + durSec);
+        const p = panNode(pan || 0);
+        if (p) { g.connect(p); p.connect(music); } else { g.connect(music); }
+
+        const parts = [[1, 1], [2, 0.26], [3, 0.09], [4, 0.045]];
+        parts.forEach(function (part) {
+          const o = off.createOscillator();
+          o.type = "sine";
+          o.frequency.value = freq * part[0];
+          o.detune.value = Math.random() * 6 - 3;
+          const og = off.createGain();
+          og.gain.value = part[1];
+          o.connect(og); og.connect(g);
+          o.start(t); o.stop(t + durSec + 0.05);
+        });
+      }
+
+      for (let bar = 0; bar < LOOP_BARS; bar++) {
+        const t0 = bar * 4 * LOOP_BEAT;
+        const ch = LOOP_CHORDS[bar % LOOP_CHORDS.length];
+
+        KICK_BEATS.forEach(function (b, i) { kick(t0 + b * LOOP_BEAT, i === 0 ? 1.0 : 0.82); });
+        SNARE_BEATS.forEach(function (b) { snare(t0 + b * LOOP_BEAT, 0.92); });
+
+        for (let i = 0; i < 8; i++) {
+          const b = i * 0.5;
+          const accent = (i % 2 === 1) ? 0.85 : 0.55;
+          const open = (bar % 2 === 1) && b === 3.5;
+          hat(t0 + b * LOOP_BEAT, accent, open);
         }
 
-        eqNode = ctx.createBiquadFilter();
-        eqNode.type = "peaking";
+        BASS_PATTERN.forEach(function (p) {
+          bass(t0 + p.b * LOOP_BEAT, ch.root * p.mul, p.len * LOOP_BEAT, 0.8);
+        });
 
-        masterGain = ctx.createGain();
-        masterGain.gain.value = getMasterLevel();
-
-        eqNode.connect(masterGain);
-        masterGain.connect(ctx.destination);
+        CHORD_HITS.forEach(function (h) {
+          ch.notes.forEach(function (f, idx) {
+            epiano(t0 + h.b * LOOP_BEAT, f, h.len * LOOP_BEAT, 0.15, (idx - 1.5) * 0.24);
+          });
+        });
       }
-      if (ctx.state === "suspended") ctx.resume();
+
+      const buffer = await off.startRendering();
+      normalizePeak(buffer, 0.85);
+      applyEdgeFade(buffer, 0.006);
+      return buffer;
     }
 
-    function getMasterLevel() {
-      const v = parseFloat(document.getElementById("volSlider").value);
-      return v * 0.55;
-    }
-
-    function startNoise() {
+    async function ensureLoopBuffer() {
+      if (loopBuffer) return loopBuffer;
       initAudio();
-      stopNoiseNodes();
-      noiseNode = ctx.createBufferSource();
-      noiseNode.buffer = pinkBuffer;
-      noiseNode.loop = true;
-      noiseNode.connect(eqNode);
-      applyEQ();
-      noiseNode.start();
-      isPlaying = true;
-      updatePlayBtn();
+      loopBuffer = await renderBuiltInLoop(ctx.sampleRate);
+      return loopBuffer;
     }
 
-    function stopNoiseNodes() {
-      if (noiseNode) {
-        try { noiseNode.stop(); } catch (_) {}
-        try { noiseNode.disconnect(); } catch (_) {}
-        noiseNode = null;
+    /* ── 재생 ───────────────────────────────── */
+    function getCurrentBuffer() {
+      if (S.sourceId === "loop") return loopBuffer;
+      if (S.sourceId === "file") return fileBuffer;
+      return pinkBuffer;
+    }
+
+    function stopSourceNode() {
+      if (sourceNode) {
+        try { sourceNode.stop(); } catch (_) {}
+        try { sourceNode.disconnect(); } catch (_) {}
+        sourceNode = null;
       }
     }
 
-    function stopNoise() {
-      stopNoiseNodes();
-      isPlaying = false;
+    async function startPlayback() {
+      initAudio();
+
+      if (S.sourceId === "file" && !fileBuffer) {
+        setSourceNote("내 음원 파일을 먼저 선택해 주세요.", true);
+        return;
+      }
+      if (S.sourceId === "loop" && !loopBuffer) {
+        setSourceNote("무료 내장 트랙을 준비하는 중…", false);
+        try {
+          await ensureLoopBuffer();
+        } catch (e) {
+          S.sourceId = "pink";
+          $("sourceMode").value = "pink";
+          updateSourceNote();
+          setSourceNote("내장 트랙 생성에 실패해 핑크 노이즈로 재생합니다.", true);
+        }
+      }
+
+      const buffer = getCurrentBuffer();
+      if (!buffer) return;
+
+      stopSourceNode();
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      src.connect(eqNode);
+      src.start(ctx.currentTime + 0.03);
+      sourceNode = src;
+
+      S.isPlaying = true;
+      updatePlayBtn();
+      if (S.mode === "eq") updateSourceNote();
+    }
+
+    function stopPlayback() {
+      stopSourceNode();
+      S.isPlaying = false;
       updatePlayBtn();
     }
 
-    function applyEQ() {
+    /* ── 필터 / 라우팅 ───────────────────────── */
+    function applyFilters() {
       if (!ctx || !eqNode) return;
-      const bandKey = document.getElementById("bandMode").value;
       const now = ctx.currentTime;
+      const on = (S.mode === "eq" && eqEnabled);
       eqNode.frequency.setTargetAtTime(targetFreq, now, 0.015);
-      eqNode.Q.setTargetAtTime(Q_BY_BAND[bandKey] || 3.0, now, 0.015);
-      eqNode.gain.setTargetAtTime(eqEnabled ? targetGain : 0, now, 0.015);
+      eqNode.Q.setTargetAtTime(Q_BY_BAND[$("bandMode").value] || 3.0, now, 0.015);
+      eqNode.gain.setTargetAtTime(on ? targetGain : 0, now, 0.015);
     }
 
-    function newQuestion() {
-      const bandKey = document.getElementById("bandMode").value;
-      const dir = document.getElementById("dirMode").value;
-      const mag = parseFloat(document.getElementById("gainMode").value);
+    function applyRouting() {
+      if (!ctx || !compBus) return;
+      const now = ctx.currentTime;
+      const compActive = (S.mode === "comp" && compOn);
+      compBus.gain.setTargetAtTime(compActive ? 1 : 0, now, 0.012);
+      dryBus.gain.setTargetAtTime(compActive ? 0 : 1, now, 0.012);
+    }
+
+    function applyCompParams() {
+      if (!ctx || !compNode || !compQ) return;
+      const now = ctx.currentTime;
+      const th = parseFloat($("compLevel").value);
+      compNode.threshold.setTargetAtTime(th, now, 0.02);
+      compNode.knee.setTargetAtTime(COMP_KNEE, now, 0.02);
+      compNode.ratio.setTargetAtTime(compQ.ratio, now, 0.02);
+      compNode.attack.setTargetAtTime(compQ.attack, now, 0.02);
+      compNode.release.setTargetAtTime(compQ.release, now, 0.02);
+    }
+
+    /* ══════════════════════════════════════════════
+       미터 / Auto Makeup
+    ══════════════════════════════════════════════ */
+    function readAnalyserDb(an, buf) {
+      if (!an) return -100;
+      try {
+        if (an.getFloatTimeDomainData) {
+          an.getFloatTimeDomainData(buf);
+        } else {
+          const bytes = new Uint8Array(buf.length);
+          an.getByteTimeDomainData(bytes);
+          for (let i = 0; i < bytes.length; i++) buf[i] = (bytes[i] - 128) / 128;
+        }
+      } catch (_) { return -100; }
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      return 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-8);
+    }
+
+    function startMeterLoop() {
+      if (rafId !== null) return;
+      const tick = function () {
+        rafId = requestAnimationFrame(tick);
+        if (!ctx) return;
+
+        const inDb = readAnalyserDb(inAnalyser, inBuf);
+        const outDb = readAnalyserDb(outAnalyser, outBuf);
+
+        // 레벨(음량) 스무딩 — Auto Makeup 계산용
+        levelSmoothed = levelSmoothed * 0.96 + inDb * 0.04;
+
+        // GR 계산: 컴프레서 입력/출력 RMS 차
+        let gr = 0;
+        if (S.mode === "comp" && compOn && compQ && compNode.ratio.value > 1) {
+          gr = Math.min(0, Math.max(-30, outDb - inDb));
+        }
+        grSmoothed = grSmoothed * 0.78 + gr * 0.22;
+
+        updateMakeup();
+        updateMeter();
+      };
+      tick();
+    }
+
+    function updateMakeup() {
+      if (!ctx || !makeupGain) return;
+      const on = $("autoMakeup").checked;
+      const th = parseFloat($("compLevel").value);
+      let db = 0;
+      if (on && compQ && compNode.ratio.value > 1 && levelSmoothed > th - 40 && levelSmoothed < 0) {
+        db = (levelSmoothed - th) * (1 - 1 / compNode.ratio.value) * 0.9;
+        db = Math.min(12, Math.max(0, db));
+      }
+      makeupGain.gain.setTargetAtTime(Math.pow(10, db / 20), ctx.currentTime, 0.12);
+
+      if (S.mode === "comp") {
+        const el = $("makeupRead");
+        if (!on) {
+          if (el.textContent !== "꺼짐") el.textContent = "꺼짐";
+        } else if (compRevealed) {
+          const txt = "+" + db.toFixed(1) + " dB 적용";
+          if (Math.abs(db - lastMakeupShown) > 0.15) {
+            el.textContent = txt;
+            lastMakeupShown = db;
+          }
+        } else if (el.textContent !== "자동 · 숨김") {
+          el.textContent = "자동 · 숨김";
+        }
+      }
+    }
+
+    function updateMeter() {
+      const block = $("meterBlock");
+      const fill = $("grFill");
+      const val = $("grVal");
+
+      if (S.mode !== "comp") return;
+
+      if (!compRevealed) {
+        block.classList.add("locked");
+        fill.style.width = "0%";
+        val.textContent = "—";
+        return;
+      }
+
+      block.classList.remove("locked");
+      const abs = Math.min(24, Math.abs(grSmoothed));
+      fill.style.width = (abs / 24 * 100).toFixed(1) + "%";
+      val.textContent = (-abs).toFixed(1);
+
+      const foot = $("meterFoot");
+      if (!S.isPlaying) {
+        foot.textContent = "재생하면 컴프레서가 잡아내는 만큼 막대가 움직입니다.";
+      } else if (!compOn) {
+        foot.textContent = "BYPASS 상태 — GR 0 dB (압축 없음)";
+      } else {
+        foot.textContent = "COMP ON — Attack " + (compQ.attack * 1000).toFixed(0) + "ms · Ratio " + compQ.ratio + ":1 · Release " + (compQ.release * 1000).toFixed(0) + "ms";
+      }
+    }
+
+    /* ══════════════════════════════════════════════
+       EQ 훈련
+    ══════════════════════════════════════════════ */
+    function newEqQuestion() {
+      const bandKey = $("bandMode").value;
+      const dir = $("dirMode").value;
+      const mag = parseFloat($("gainMode").value);
       const list = BANDS[bandKey];
 
-      let nextFreq = list[Math.floor(Math.random() * list.length)];
+      let nextFreq = pick(list);
       if (list.length > 1 && nextFreq === targetFreq) {
-        nextFreq = list[(list.indexOf(nextFreq) + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length];
+        nextFreq = list[(list.indexOf(nextFreq) + 1) % list.length];
       }
       targetFreq = nextFreq;
 
@@ -510,162 +1322,519 @@
       else if (dir === "both") sign = Math.random() < 0.5 ? 1 : -1;
       targetGain = sign * mag;
 
-      answered = false;
+      eqAnswered = false;
       eqEnabled = true;
       updateABBtn();
-      applyEQ();
-      renderGrid();
-      setFeedback("", "문제가 출제되었습니다. A/B를 눌러 비교해 보세요.");
+      applyFilters();
+      renderFreqGrid();
+      setEqFeedback("neutral", "새 문제. A/B로 비교하고 주파수를 골라보세요.");
     }
 
-    function setFeedback(type, msg) {
-      const el = document.getElementById("feedback");
+    function setEqFeedback(type, msg) {
+      const el = $("feedback");
       el.className = "feedback" + (type ? " " + type : "");
-      document.getElementById("feedbackText").textContent = msg;
+      $("feedbackText").textContent = msg;
     }
 
-    function renderGrid() {
-      const bandKey = document.getElementById("bandMode").value;
+    function renderFreqGrid() {
+      const bandKey = $("bandMode").value;
       const list = BANDS[bandKey];
-      const grid = document.getElementById("freqGrid");
+      const grid = $("freqGrid");
       grid.innerHTML = "";
-
-      list.forEach((f) => {
-        const { num, unit } = fmtFreq(f);
+      list.forEach(function (f) {
+        const p = fmtFreq(f);
         const btn = document.createElement("button");
         btn.className = "freq-btn";
         btn.dataset.freq = f;
-        btn.innerHTML = `<span>${num}</span><span class="unit">${unit}</span>`;
-        btn.addEventListener("click", () => handleGuess(f, btn));
+        btn.innerHTML = "<span>" + p.num + "</span><span class=\"unit\">" + p.unit + "</span>";
+        btn.addEventListener("click", function () { handleEqGuess(f, btn); });
         grid.appendChild(btn);
       });
     }
 
-    function handleGuess(freq, btn) {
-      if (!isPlaying) startNoise();
+    function handleEqGuess(freq, btn) {
+      if (!S.isPlaying) startPlayback();
 
-      if (answered) {
-        // 정답 확인 후에는 해당 대역을 미리 들어볼 수 있게 동작
+      if (eqAnswered) {
+        // 정답 확인 후에는 해당 대역 미리듣기
         targetFreq = freq;
         eqEnabled = true;
         updateABBtn();
-        applyEQ();
-        setFeedback("", `미리듣기: ${fmtFreqText(freq)} (${targetGain > 0 ? "+" : ""}${targetGain} dB)`);
+        applyFilters();
+        const sign = targetGain > 0 ? "+" : "";
+        setEqFeedback("neutral", "미리듣기: " + fmtFreqText(freq) + " (" + sign + targetGain + " dB)");
         return;
       }
 
-      answered = true;
-      stats.total += 1;
-      if (!stats.byFreq[targetFreq]) stats.byFreq[targetFreq] = { ok: 0, total: 0 };
-      stats.byFreq[targetFreq].total += 1;
+      eqAnswered = true;
+      eqStats.total += 1;
+      if (!eqStats.byFreq[targetFreq]) eqStats.byFreq[targetFreq] = { ok: 0, total: 0 };
+      eqStats.byFreq[targetFreq].total += 1;
 
-      const allBtns = document.querySelectorAll(".freq-btn");
-      allBtns.forEach((b) => {
+      document.querySelectorAll(".freq-btn").forEach(function (b) {
         if (parseFloat(b.dataset.freq) === targetFreq) b.classList.add("correct");
       });
 
-      const signStr = targetGain > 0 ? `+${targetGain}` : `${targetGain}`;
+      const signStr = (targetGain > 0 ? "+" : "") + targetGain;
       if (freq === targetFreq) {
-        stats.correct += 1;
-        stats.streak += 1;
-        stats.byFreq[targetFreq].ok += 1;
-        setFeedback("good", `정답! ${fmtFreqText(targetFreq)} (${signStr} dB) — 다른 버튼을 누르면 비교 청음됩니다.`);
+        eqStats.correct += 1;
+        eqStats.streak += 1;
+        eqStats.byFreq[targetFreq].ok += 1;
+        setEqFeedback("good", "정답! " + fmtFreqText(targetFreq) + " (" + signStr + " dB) — 다른 버튼을 누르면 비교 청음됩니다.");
       } else {
-        stats.streak = 0;
+        eqStats.streak = 0;
         btn.classList.add("wrong");
-        setFeedback("bad", `오답! 고른 값: ${fmtFreqText(freq)} / 정답: ${fmtFreqText(targetFreq)} (${signStr} dB)`);
+        setEqFeedback("bad", "오답! 고른 값: " + fmtFreqText(freq) + " / 정답: " + fmtFreqText(targetFreq) + " (" + signStr + " dB)");
       }
 
-      saveStats();
-      renderStats();
+      saveJSON(EQ_STORAGE, eqStats);
+      renderEqStats();
     }
 
-    function renderStats() {
-      const acc = stats.total ? Math.round((stats.correct / stats.total) * 100) : 0;
-      document.getElementById("statAcc").textContent = `${acc}%`;
-      document.getElementById("statStreak").textContent = stats.streak;
-      document.getElementById("statTotal").textContent = stats.total;
+    function renderEqStats() {
+      const acc = eqStats.total ? Math.round((eqStats.correct / eqStats.total) * 100) : 0;
+      $("statAcc").textContent = acc + "%";
+      $("statStreak").textContent = eqStats.streak;
+      $("statTotal").textContent = eqStats.total;
 
-      const weakList = document.getElementById("weakList");
+      const weakList = $("weakList");
       weakList.innerHTML = "";
-      const entries = Object.entries(stats.byFreq)
-        .map(([f, v]) => ({ f: parseFloat(f), ok: v.ok, total: v.total }))
-        .sort((a, b) => a.f - b.f);
+      const entries = Object.keys(eqStats.byFreq)
+        .map(function (f) {
+          const v = eqStats.byFreq[f];
+          return { f: parseFloat(f), ok: v.ok || 0, total: v.total || 0 };
+        })
+        .sort(function (a, b) { return a.f - b.f; });
 
       if (!entries.length) {
-        weakList.innerHTML = `<span style="color:var(--muted);font-size:0.8rem;">아직 기록이 없습니다.</span>`;
+        weakList.innerHTML = "<span style=\"color:var(--muted);font-size:0.8rem;\">아직 기록이 없습니다.</span>";
         return;
       }
-
-      entries.forEach((item) => {
-        const pct = Math.round((item.ok / item.total) * 100);
+      entries.forEach(function (item) {
+        const pct = item.total ? Math.round((item.ok / item.total) * 100) : 0;
         const div = document.createElement("div");
         div.className = "weak-item";
-        div.innerHTML = `<span>${fmtFreqText(item.f)}</span><span style="color:${pct < 60 ? 'var(--bad)' : 'var(--good)'}">${pct}% (${item.ok}/${item.total})</span>`;
+        div.innerHTML = "<span>" + fmtFreqText(item.f) + "</span><span style=\"color:" +
+          (pct < 60 ? "var(--bad)" : "var(--good)") + "\">" + pct + "% (" + item.ok + "/" + item.total + ")</span>";
         weakList.appendChild(div);
       });
     }
 
-    function updatePlayBtn() {
-      const btn = document.getElementById("btnPlay");
-      btn.textContent = isPlaying ? "■ 정지" : "▶ 재생";
-      btn.classList.toggle("playing", isPlaying);
+    /* ══════════════════════════════════════════════
+       컴프레서 훈련
+    ══════════════════════════════════════════════ */
+    function newCompQuestion() {
+      initAudio();
+      const sel = $("compType").value;
+      const type = (sel === "mixed") ? pick(["presence", "attack", "ratio", "release"]) : sel;
+
+      compQ = {
+        type: type,
+        attack: pick(COMP_ATTACK_OPTS).v,
+        ratio: pick(COMP_RATIO_OPTS).v,
+        release: pick(COMP_RELEASE_OPTS).v,
+        abAIsComp: Math.random() < 0.5
+      };
+
+      if (type === "presence") {
+        compQ.ratio = pick([4, 6]);
+        compQ.attack = 0.005;
+        compQ.release = 0.2;
+      }
+
+      // 정답 키
+      if (type === "presence") {
+        compQ.correctKey = compQ.abAIsComp ? "A" : "B";
+      } else if (type === "attack") {
+        compQ.correctKey = keyOf(COMP_ATTACK_OPTS, compQ.attack);
+      } else if (type === "ratio") {
+        compQ.correctKey = keyOf(COMP_RATIO_OPTS, compQ.ratio);
+      } else {
+        compQ.correctKey = keyOf(COMP_RELEASE_OPTS, compQ.release);
+      }
+
+      compOn = (type === "presence") ? compQ.abAIsComp : true;
+      compAnswered = false;
+      compRevealed = false;
+      grSmoothed = 0;
+
+      applyCompParams();
+      applyRouting();
+      updateABBtn();
+      renderCompAnswers();
+      updateMeter();
+      setCompFeedback("neutral", "새 문제 — " + COMP_TYPE_LABEL[type] + ". 들어보고 골라보세요.");
+      updateMakeup();
+    }
+
+    function keyOf(opts, v) {
+      for (let i = 0; i < opts.length; i++) if (Math.abs(opts[i].v - v) < 1e-6) return opts[i].key;
+      return opts[0].key;
+    }
+
+    function compOptions() {
+      if (!compQ) return [];
+      if (compQ.type === "presence") {
+        return [
+          { key: "A", label: "A 가 압축됨" },
+          { key: "B", label: "B 가 압축됨" }
+        ];
+      }
+      if (compQ.type === "attack") return COMP_ATTACK_OPTS;
+      if (compQ.type === "ratio") return COMP_RATIO_OPTS;
+      return COMP_RELEASE_OPTS;
+    }
+
+    function renderCompAnswers() {
+      const grid = $("compAnswers");
+      grid.innerHTML = "";
+      const opts = compOptions();
+      opts.forEach(function (o) {
+        const btn = document.createElement("button");
+        btn.className = "answer-btn";
+        btn.dataset.key = o.key;
+        btn.textContent = o.label;
+        btn.addEventListener("click", function () { handleCompAnswer(o.key, btn); });
+        grid.appendChild(btn);
+      });
+      $("btnReveal").style.display = compRevealed ? "none" : "";
+    }
+
+    function handleCompAnswer(key, btn) {
+      if (!S.isPlaying) startPlayback();
+      if (compAnswered) return;
+
+      compAnswered = true;
+      const type = compQ.type;
+      const ok = (key === compQ.correctKey);
+
+      if (!compStats.byType[type]) compStats.byType[type] = { ok: 0, total: 0 };
+      compStats.byType[type].total += 1;
+      compStats.total += 1;
+
+      document.querySelectorAll(".answer-btn").forEach(function (b) {
+        b.disabled = true;
+        if (b.dataset.key === compQ.correctKey) b.classList.add("correct");
+      });
+
+      if (ok) {
+        compStats.correct += 1;
+        compStats.streak += 1;
+        compStats.byType[type].ok += 1;
+      } else {
+        compStats.streak = 0;
+        btn.classList.add("wrong");
+      }
+
+      saveJSON(COMP_STORAGE, compStats);
+      revealCompAnswer(ok, key);
+      renderCompStats();
+    }
+
+    function revealCompAnswer(ok, pickedKey) {
+      compRevealed = true;
+      lastMakeupShown = -999;
+      $("btnReveal").style.display = "none";
+
+      document.querySelectorAll(".answer-btn").forEach(function (b) {
+        b.disabled = true;
+        if (b.dataset.key === compQ.correctKey) b.classList.add("correct");
+      });
+
+      const type = compQ.type;
+      const info = "정답: " + correctLabel() + " · Threshold " + $("compLevel").value +
+        " dB · Attack " + (compQ.attack * 1000).toFixed(0) + "ms · Ratio " + compQ.ratio + ":1 · Release " +
+        (compQ.release * 1000).toFixed(0) + "ms";
+
+      if (ok === true) {
+        setCompFeedback("good", "정답! " + info);
+      } else if (ok === false) {
+        setCompFeedback("bad", (pickedKey ? "오답 — " : "정답 공개 — ") + info);
+      } else {
+        setCompFeedback("neutral", "정답 공개 — " + info);
+      }
+      updateMeter();
+    }
+
+    function correctLabel() {
+      const type = compQ.type;
+      if (type === "presence") return compQ.abAIsComp ? "A 가 압축됨" : "B 가 압축됨";
+      if (type === "attack") return labelOf(COMP_ATTACK_OPTS, compQ.attack);
+      if (type === "ratio") return labelOf(COMP_RATIO_OPTS, compQ.ratio);
+      return labelOf(COMP_RELEASE_OPTS, compQ.release);
+    }
+    function labelOf(opts, v) {
+      const k = keyOf(opts, v);
+      for (let i = 0; i < opts.length; i++) if (opts[i].key === k) return opts[i].label;
+      return String(v);
+    }
+
+    function setCompFeedback(type, msg) {
+      const el = $("compFeedback");
+      el.className = "feedback" + (type ? " " + type : "");
+      $("compFeedbackText").textContent = msg;
+    }
+
+    function renderCompStats() {
+      const acc = compStats.total ? Math.round((compStats.correct / compStats.total) * 100) : 0;
+      $("compAcc").textContent = acc + "%";
+      $("compStreak").textContent = compStats.streak;
+      $("compTotal").textContent = compStats.total;
+
+      const list = $("compWeakList");
+      list.innerHTML = "";
+      const order = ["presence", "attack", "ratio", "release"];
+      const rows = order.filter(function (t) { return compStats.byType[t]; });
+
+      if (!rows.length) {
+        list.innerHTML = "<span style=\"color:var(--muted);font-size:0.8rem;\">아직 기록이 없습니다.</span>";
+        return;
+      }
+      rows.forEach(function (t) {
+        const v = compStats.byType[t];
+        const pct = v.total ? Math.round((v.ok / v.total) * 100) : 0;
+        const div = document.createElement("div");
+        div.className = "weak-item";
+        div.innerHTML = "<span>" + COMP_TYPE_LABEL[t] + "</span><span style=\"color:" +
+          (pct < 60 ? "var(--bad)" : "var(--good)") + "\">" + pct + "% (" + v.ok + "/" + v.total + ")</span>";
+        list.appendChild(div);
+      });
+    }
+
+    /* ══════════════════════════════════════════════
+       A/B · 모드 · 음원
+    ══════════════════════════════════════════════ */
+    function currentSideLabel() {
+      if (!compQ) return compOn ? "A" : "B";
+      return (compOn === compQ.abAIsComp) ? "A" : "B";
     }
 
     function updateABBtn() {
-      const btn = document.getElementById("btnAB");
-      btn.textContent = eqEnabled ? "EQ: ON" : "BYPASS (원음)";
-      btn.classList.toggle("eq-active", eqEnabled);
+      const b = $("btnAB");
+      b.classList.remove("eq-active", "comp-active");
+      if (S.mode === "eq") {
+        b.textContent = eqEnabled ? "EQ: ON" : "BYPASS (원음)";
+        if (eqEnabled) b.classList.add("eq-active");
+      } else {
+        if (compQ && compQ.type === "presence") {
+          b.textContent = "듣기: " + currentSideLabel();
+        } else {
+          b.textContent = compOn ? "COMP: ON" : "BYPASS (원음)";
+        }
+        if (compOn) b.classList.add("comp-active");
+      }
     }
 
-    document.getElementById("btnPlay").addEventListener("click", () => {
-      if (isPlaying) stopNoise();
-      else startNoise();
-    });
-
-    document.getElementById("btnAB").addEventListener("click", () => {
-      eqEnabled = !eqEnabled;
+    function toggleAB() {
+      if (S.mode === "eq") {
+        eqEnabled = !eqEnabled;
+        applyFilters();
+      } else {
+        compOn = !compOn;
+        applyRouting();
+      }
       updateABBtn();
-      applyEQ();
+      updateMeter();
+    }
+
+    function setMode(mode) {
+      if (S.mode === mode) return;
+      S.mode = mode;
+      $("tabEq").classList.toggle("active", mode === "eq");
+      $("tabComp").classList.toggle("active", mode === "comp");
+      $("panelEq").classList.toggle("panel-hidden", mode !== "eq");
+      $("panelComp").classList.toggle("panel-hidden", mode !== "comp");
+      $("makeupRow").style.display = (mode === "comp") ? "" : "none";
+
+      if (mode === "comp") {
+        if (!compQ) newCompQuestion();
+        else { applyCompParams(); applyRouting(); }
+      }
+      applyFilters();
+      updateABBtn();
+      updateMeter();
+      updateSourceNote();
+    }
+
+    function updateSourceNote() {
+      const el = $("sourceNote");
+      el.classList.remove("warn");
+      if (S.sourceId === "pink") {
+        el.textContent = "핑크 노이즈 · 4초 루프 (Paul Kellet 필터) — 모든 대역이 고르게 담긴 기준음";
+      } else if (S.sourceId === "loop") {
+        el.textContent = "무료 내장 트랙 · 120BPM 4마디(8초) 루프 — 펀치감 있는 킥·스네어·하이햇 + 베이스 + 일렉피아노";
+      } else if (S.sourceId === "file") {
+        el.textContent = "내 음원 · " + (fileName || "파일") + " · 루프 재생";
+      }
+    }
+
+    function setSourceNote(msg, warn) {
+      const el = $("sourceNote");
+      el.textContent = msg;
+      el.classList.toggle("warn", !!warn);
+    }
+
+    async function changeSource(id) {
+      if (id === "file") {
+        $("fileField").style.display = "";
+        setSourceNote("아이폰 파일 앱·맥에서 MP3/WAV를 선택하세요. 루프로 반복 재생됩니다.", false);
+        return;
+      }
+      $("fileField").style.display = "none";
+      S.sourceId = id;
+      updateSourceNote();
+
+      if (id === "loop" && !loopBuffer) {
+        setSourceNote("무료 내장 트랙을 준비하는 중… (잠시만요)", false);
+        try {
+          await ensureLoopBuffer();
+        } catch (e) {
+          S.sourceId = "pink";
+          $("sourceMode").value = "pink";
+          updateSourceNote();
+          setSourceNote("내장 트랙 생성 실패 — 핑크 노이즈를 사용합니다.", true);
+          if (S.isPlaying) startPlayback();
+          return;
+        }
+        updateSourceNote();
+      }
+      if (S.isPlaying) startPlayback();
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      initAudio();
+      setSourceNote("음원을 읽는 중… " + file.name, false);
+      try {
+        const arr = await file.arrayBuffer();
+        const decoded = await decodeAudioBuffer(ctx, arr);
+        fileBuffer = decoded;
+        normalizePeak(fileBuffer, 0.9);
+        applyEdgeFade(fileBuffer, 0.01);
+        fileName = file.name;
+        S.sourceId = "file";
+        $("sourceMode").value = "file";
+        $("fileField").style.display = "";
+        updateSourceNote();
+        await startPlayback();
+      } catch (e) {
+        setSourceNote("음원을 불러오지 못했습니다. 다른 파일(MP3/WAV)을 시도해 보세요.", true);
+      }
+    }
+
+    function decodeAudioBuffer(audioCtx, arrayBuffer) {
+      return new Promise(function (resolve, reject) {
+        let settled = false;
+        const done = function (b) { if (!settled) { settled = true; resolve(b); } };
+        const fail = function (e) { if (!settled) { settled = true; reject(e); } };
+        try {
+          const maybe = audioCtx.decodeAudioData(arrayBuffer, done, fail);
+          if (maybe && typeof maybe.then === "function") maybe.then(done, fail);
+        } catch (e) { fail(e); }
+      });
+    }
+
+    function updatePlayBtn() {
+      const btn = $("btnPlay");
+      btn.textContent = S.isPlaying ? "■ 정지" : "▶ 재생";
+      btn.classList.toggle("playing", S.isPlaying);
+    }
+
+    /* ══════════════════════════════════════════════
+       이벤트 연결
+    ══════════════════════════════════════════════ */
+    $("btnPlay").addEventListener("click", function () {
+      if (S.isPlaying) stopPlayback();
+      else startPlayback();
     });
 
-    document.getElementById("btnNext").addEventListener("click", () => {
-      newQuestion();
-      if (!isPlaying) startNoise();
+    $("btnAB").addEventListener("click", toggleAB);
+
+    $("btnNext").addEventListener("click", function () {
+      if (S.mode === "eq") newEqQuestion();
+      else newCompQuestion();
+      if (!S.isPlaying) startPlayback();
     });
 
-    document.getElementById("volSlider").addEventListener("input", (e) => {
+    $("volSlider").addEventListener("input", function (e) {
       const pct = Math.round(parseFloat(e.target.value) * 100);
-      document.getElementById("volLabel").textContent = `${pct}%`;
+      $("volLabel").textContent = pct + "%";
       if (masterGain && ctx) {
         masterGain.gain.setTargetAtTime(getMasterLevel(), ctx.currentTime, 0.02);
       }
     });
 
-    ["bandMode", "dirMode", "gainMode"].forEach((id) => {
-      document.getElementById(id).addEventListener("change", () => newQuestion());
+    ["bandMode", "dirMode", "gainMode"].forEach(function (id) {
+      $(id).addEventListener("change", function () { newEqQuestion(); });
     });
 
-    document.getElementById("btnReset").addEventListener("click", () => {
-      stats = { total: 0, correct: 0, streak: 0, byFreq: {} };
-      saveStats();
-      renderStats();
+    $("compType").addEventListener("change", function () { newCompQuestion(); });
+    $("compLevel").addEventListener("change", function () {
+      applyCompParams();
+      if (compAnswered) { /* 값만 갱신 */ }
     });
 
-    window.addEventListener("keydown", (e) => {
-      if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+    $("autoMakeup").addEventListener("change", function () {
+      lastMakeupShown = -999;
+      updateMakeup();
+    });
+
+    $("btnReveal").addEventListener("click", function () {
+      if (!compQ || compAnswered) return;
+      compAnswered = true;
+      revealCompAnswer(null, null);
+      // 포기(정답 공개)는 기록에 넣지 않음
+    });
+
+    $("btnReset").addEventListener("click", function () {
+      eqStats = { total: 0, correct: 0, streak: 0, byFreq: {} };
+      saveJSON(EQ_STORAGE, eqStats);
+      renderEqStats();
+      setEqFeedback("neutral", "기록을 초기화했습니다.");
+    });
+
+    $("btnCompReset").addEventListener("click", function () {
+      compStats = { total: 0, correct: 0, streak: 0, byType: {} };
+      saveJSON(COMP_STORAGE, compStats);
+      renderCompStats();
+      setCompFeedback("neutral", "기록을 초기화했습니다.");
+    });
+
+    $("tabEq").addEventListener("click", function () { setMode("eq"); });
+    $("tabComp").addEventListener("click", function () { setMode("comp"); });
+
+    $("sourceMode").addEventListener("change", function (e) { changeSource(e.target.value); });
+    $("fileInput").addEventListener("change", function (e) {
+      const f = e.target.files && e.target.files[0];
+      handleFile(f);
+    });
+
+    window.addEventListener("keydown", function (e) {
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.code === "Space") {
         e.preventDefault();
-        document.getElementById("btnPlay").click();
-      } else if (e.key.toLowerCase() === "b") {
-        document.getElementById("btnAB").click();
-      } else if (e.key.toLowerCase() === "n") {
-        document.getElementById("btnNext").click();
+        $("btnPlay").click();
+      } else if (e.key && e.key.toLowerCase() === "b") {
+        $("btnAB").click();
+      } else if (e.key && e.key.toLowerCase() === "n") {
+        $("btnNext").click();
       }
     });
 
-    renderStats();
-    newQuestion();
+    document.addEventListener("pointerdown", function () {
+      if (ctx && ctx.state === "suspended") { try { ctx.resume(); } catch (_) {} }
+    }, { passive: true });
+
+    /* ══════════════════════════════════════════════
+       시작
+    ══════════════════════════════════════════════ */
+    renderEqStats();
+    renderCompStats();
+    newEqQuestion();
+    updateABBtn();
+    updateSourceNote();
+  })();
   </script>
 </body>
 </html>
