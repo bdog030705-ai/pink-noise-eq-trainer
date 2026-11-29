@@ -763,7 +763,9 @@
     const inBuf = new Float32Array(2048);
     const outBuf = new Float32Array(2048);
     let levelSmoothed = -60;   // dB RMS (입력)
-    let grSmoothed = 0;        // dB (음수)
+    let grSmoothed = 0;        // dB (음수, 미터 표시용)
+    let levelDiffDb = 0;       // dB (컴프 통과 후 − 통과 전, Auto Makeup 계산용)
+    let lastMakeupApplied = -999;
     let lastMakeupShown = -999;
 
     function loadJSON(key, fallback) {
@@ -1233,12 +1235,22 @@
         // 레벨(음량) 스무딩 — Auto Makeup 계산용
         levelSmoothed = levelSmoothed * 0.96 + inDb * 0.04;
 
-        // GR 계산: 컴프레서 입력/출력 RMS 차
+        // GR: 컴프레서가 보고하는 gain reduction(권장) — 없거나 0이면 입·출력 RMS 차로 대체
+        // (A/B 어느 쪽을 듣고 있든 컴프레서는 계속 동작하므로 GR 측정은 항상 한다)
         let gr = 0;
-        if (S.mode === "comp" && compOn && compQ && compNode.ratio.value > 1) {
-          gr = Math.min(0, Math.max(-30, outDb - inDb));
+        if (S.mode === "comp" && compQ) {
+          const rep = compNode.reduction;
+          if (typeof rep === "number" && isFinite(rep) && rep < -0.05) gr = rep;
+          else gr = Math.min(0, outDb - inDb);
+          gr = Math.min(0, Math.max(-30, gr));
         }
         grSmoothed = grSmoothed * 0.78 + gr * 0.22;
+
+        // Auto Makeup용: 컴프 통과 전/후 실제 음량 차를 측정한다.
+        // (브라우저가 내장 메이크업 게인을 적용하는 경우에도 그만큼만 더 보정하도록)
+        const diff = Math.max(-24, Math.min(6, outDb - inDb));
+        if (S.mode === "comp" && compQ) levelDiffDb += (diff - levelDiffDb) * 0.05;
+        else levelDiffDb += (0 - levelDiffDb) * 0.05;
 
         updateMakeup();
         updateMeter();
@@ -1249,13 +1261,15 @@
     function updateMakeup() {
       if (!ctx || !makeupGain) return;
       const on = $("autoMakeup").checked;
-      const th = parseFloat($("compLevel").value);
       let db = 0;
-      if (on && compQ && compNode.ratio.value > 1 && levelSmoothed > th - 40 && levelSmoothed < 0) {
-        db = (levelSmoothed - th) * (1 - 1 / compNode.ratio.value) * 0.9;
-        db = Math.min(12, Math.max(0, db));
+      if (on && compQ) {
+        // 압축으로 작아진 만큼만 정확히 되돌려 A/B 음량을 맞춘다
+        db = Math.min(18, Math.max(0, -levelDiffDb));
       }
-      makeupGain.gain.setTargetAtTime(Math.pow(10, db / 20), ctx.currentTime, 0.12);
+      if (Math.abs(db - lastMakeupApplied) > 0.1) {
+        makeupGain.gain.setTargetAtTime(Math.pow(10, db / 20), ctx.currentTime, 0.12);
+        lastMakeupApplied = db;
+      }
 
       if (S.mode === "comp") {
         const el = $("makeupRead");
