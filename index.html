@@ -315,6 +315,22 @@
     }
     .source-note.warn { color: var(--bad); }
 
+    .track-row { margin-top: 10px; }
+    .track-now-field { justify-content: flex-end; }
+    .track-now {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      color: var(--text);
+      line-height: 1.35;
+      min-height: 1.3em;
+      font-variant-numeric: tabular-nums;
+    }
+    .track-now .rand-tag { color: var(--accent); font-weight: 700; }
+    .track-now.busy { color: var(--muted); }
+
     .transport {
       display: flex;
       gap: 10px;
@@ -924,13 +940,22 @@
         <label class="field">음원
           <select id="sourceMode">
             <option value="pink">핑크 노이즈</option>
-            <option value="loop">무료 내장 트랙 (드럼·베이스·코드)</option>
+            <option value="loop">무료 내장 트랙 (10종·랜덤)</option>
             <option value="file">내 음원 파일 (MP3/WAV)</option>
           </select>
         </label>
         <label class="field" id="fileField" style="display:none">내 음원 파일
           <input type="file" id="fileInput" accept="audio/*" />
         </label>
+      </div>
+      <div class="controls-row two track-row" id="trackRow" style="display:none">
+        <label class="field">내장 트랙 (10종)
+          <select id="trackSelect"></select>
+        </label>
+        <div class="field track-now-field">
+          <span>지금 재생 중</span>
+          <div class="track-now" id="trackNow">—</div>
+        </div>
       </div>
       <div class="source-note" id="sourceNote"></div>
 
@@ -1578,12 +1603,15 @@
     const S = {
       mode: "eq",          // 'eq' | 'comp' | 'pitch' | 'challenge'
       sourceId: "pink",    // 'pink' | 'loop' | 'file'
+      trackSel: "random",  // 'random' | 내장 트랙 id
+      currentTrackId: null,
       isPlaying: false
     };
 
     // audio graph
     let ctx = null;
     let sourceNode = null;
+    let sourceGain = null;
     let eqNode = null;
     let preGain = null;
     let inAnalyser = null;
@@ -1612,7 +1640,6 @@
     let analyserR = null;
 
     let pinkBuffer = null;
-    let loopBuffer = null;
     let fileBuffer = null;
     let fileName = "";
 
@@ -2082,26 +2109,966 @@
       return buffer;
     }
 
-    async function ensureLoopBuffer() {
-      if (loopBuffer) return loopBuffer;
+    /* ══════════════════════════════════════════════
+       무료 내장 트랙 10종 — 합성 엔진
+       외부 음원 파일/샘플 없이 오실레이터·노이즈·포먼트 필터로만 만든다.
+       모든 트랙은 오프라인 렌더 → 라우드니스 정규화(헤드룸) → 루프 이음매 페이드.
+    ══════════════════════════════════════════════ */
+    const TRACK_STORE_KEY = "sound_trainer_builtin_track_v1";
+
+    function trDriveCurve(drive) {
+      const n = 1024, c = new Float32Array(n), d = drive || 4;
+      const k = Math.tanh(d);
+      for (let i = 0; i < n; i++) {
+        const x = i / (n / 2 - 1) - 1;
+        c[i] = Math.tanh(x * d) / k;
+      }
+      return c;
+    }
+
+    function trEngine(off, sr) {
+      const E = { off: off, sr: sr };
+      const nlen = Math.round(sr * 1.5);
+      const nb = off.createBuffer(1, nlen, sr);
+      const nd = nb.getChannelData(0);
+      for (let i = 0; i < nlen; i++) nd[i] = Math.random() * 2 - 1;
+      E.noiseBuf = nb;
+
+      E.pan = function (src, dest, p) {
+        if (!p || typeof off.createStereoPanner !== "function") { src.connect(dest); return src; }
+        const pn = off.createStereoPanner();
+        pn.pan.value = Math.max(-1, Math.min(1, p));
+        src.connect(pn); pn.connect(dest);
+        return pn;
+      };
+
+      E.nsrc = function (t, dur) {
+        const s = off.createBufferSource();
+        s.buffer = nb; s.loop = true;
+        s.start(Math.max(0, t), Math.random() * 0.9);
+        s.stop(Math.max(0, t) + Math.max(0.02, dur));
+        return s;
+      };
+
+      E.kick = function (dest, t, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.9 : vel;
+        const dec = o.dec || 0.4;
+        const osc = off.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(o.f0 || 160, t);
+        osc.frequency.exponentialRampToValueAtTime(o.f1 || 50, t + (o.sweep || 0.07));
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(Math.max(v * 0.3, 0.0004), t + dec * 0.5);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + dec);
+        osc.connect(g);
+        let out = g;
+        if (o.drive) {
+          const ws = off.createWaveShaper();
+          ws.curve = trDriveCurve(o.drive); ws.oversample = "2x";
+          g.connect(ws); out = ws;
+        }
+        E.pan(out, dest, o.pan || 0);
+        osc.start(t); osc.stop(t + dec + 0.03);
+        const n = E.nsrc(t, 0.03);
+        const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = o.clickFreq || 2400;
+        const ng = off.createGain();
+        ng.gain.setValueAtTime(v * (o.click == null ? 0.14 : o.click), t);
+        ng.gain.exponentialRampToValueAtTime(0.0004, t + 0.018);
+        n.connect(hp); hp.connect(ng); E.pan(ng, dest, o.pan || 0);
+      };
+
+      E.snare = function (dest, t, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.8 : vel;
+        const dec = o.dec || 0.18;
+        const n = E.nsrc(t, dec + 0.05);
+        const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = o.freq || 1900; bp.Q.value = 0.8;
+        const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = o.hp || 520;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v * 0.7, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0006, t + dec);
+        n.connect(bp); bp.connect(hp); hp.connect(g); E.pan(g, dest, o.pan || 0);
+        if (o.tone !== false) {
+          const osc = off.createOscillator(); osc.type = "triangle";
+          osc.frequency.setValueAtTime(o.tone0 || 195, t);
+          osc.frequency.exponentialRampToValueAtTime(o.tone1 || 148, t + 0.08);
+          const og = off.createGain();
+          og.gain.setValueAtTime(0.0001, t);
+          og.gain.exponentialRampToValueAtTime(v * 0.34, t + 0.004);
+          og.gain.exponentialRampToValueAtTime(0.0004, t + 0.11);
+          osc.connect(og); E.pan(og, dest, o.pan || 0);
+          osc.start(t); osc.stop(t + 0.13);
+        }
+      };
+
+      E.rim = function (dest, t, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.7 : vel;
+        const n = E.nsrc(t, 0.05);
+        const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = o.freq || 2500; bp.Q.value = 2.4;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v * 0.62, t + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + 0.034);
+        n.connect(bp); bp.connect(g); E.pan(g, dest, o.pan || 0);
+        const osc = off.createOscillator(); osc.type = "square"; osc.frequency.value = o.tone || 1700;
+        const og = off.createGain();
+        og.gain.setValueAtTime(v * 0.16, t);
+        og.gain.exponentialRampToValueAtTime(0.0004, t + 0.02);
+        osc.connect(og); E.pan(og, dest, o.pan || 0);
+        osc.start(t); osc.stop(t + 0.03);
+      };
+
+      E.hat = function (dest, t, vel, open, o) {
+        o = o || {};
+        const v = vel == null ? 0.5 : vel;
+        const dec = open ? (o.dec || 0.28) : 0.045;
+        const n = E.nsrc(t, dec + 0.03);
+        const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = o.hp || 7500;
+        const pk = off.createBiquadFilter(); pk.type = "peaking"; pk.frequency.value = 10800; pk.gain.value = 5; pk.Q.value = 1;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v * 0.32, t + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + dec);
+        n.connect(hp); hp.connect(pk); pk.connect(g); E.pan(g, dest, o.pan == null ? 0.18 : o.pan);
+      };
+
+      E.shaker = function (dest, t, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.4 : vel;
+        const n = E.nsrc(t, 0.13);
+        const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = o.freq || 6800; bp.Q.value = 0.9;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v * 0.3, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + 0.095);
+        n.connect(bp); bp.connect(g); E.pan(g, dest, o.pan == null ? -0.3 : o.pan);
+      };
+
+      E.clap = function (dest, t, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.7 : vel;
+        for (let k = 0; k < 3; k++) {
+          const tt = t + k * 0.012;
+          const n = E.nsrc(tt, 0.05);
+          const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1250; bp.Q.value = 1.3;
+          const g = off.createGain();
+          g.gain.setValueAtTime(0.0001, tt);
+          g.gain.exponentialRampToValueAtTime(v * (k === 2 ? 0.55 : 0.3), tt + 0.002);
+          g.gain.exponentialRampToValueAtTime(0.0004, tt + (k === 2 ? 0.14 : 0.03));
+          n.connect(bp); bp.connect(g); E.pan(g, dest, o.pan || 0);
+        }
+      };
+
+      E.tom = function (dest, t, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.7 : vel;
+        const dec = o.dec || 0.32;
+        const osc = off.createOscillator(); osc.type = "sine";
+        osc.frequency.setValueAtTime(o.f0 || 220, t);
+        osc.frequency.exponentialRampToValueAtTime(o.f1 || 120, t + dec * 0.7);
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + dec);
+        osc.connect(g); E.pan(g, dest, o.pan || 0);
+        osc.start(t); osc.stop(t + dec + 0.02);
+      };
+
+      E.conga = function (dest, t, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.6 : vel;
+        const f = o.freq || 240;
+        const dec = o.dec || 0.18;
+        const osc = off.createOscillator(); osc.type = "sine";
+        osc.frequency.setValueAtTime(f * 1.55, t);
+        osc.frequency.exponentialRampToValueAtTime(f, t + 0.03);
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + dec);
+        osc.connect(g); E.pan(g, dest, o.pan || 0);
+        osc.start(t); osc.stop(t + dec + 0.02);
+        const n = E.nsrc(t, 0.03);
+        const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1500; bp.Q.value = 1.5;
+        const ng = off.createGain();
+        ng.gain.setValueAtTime(v * 0.24, t);
+        ng.gain.exponentialRampToValueAtTime(0.0004, t + 0.02);
+        n.connect(bp); bp.connect(ng); E.pan(ng, dest, o.pan || 0);
+      };
+
+      E.bass = function (dest, t, freq, dur, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.7 : vel;
+        const o1 = off.createOscillator(); o1.type = o.type || "triangle";
+        o1.frequency.setValueAtTime(freq * (o.bend || 1), t);
+        if (o.bend) o1.frequency.exponentialRampToValueAtTime(freq, t + 0.035);
+        o1.frequency.setValueAtTime(freq, t + 0.04);
+        const sub = off.createOscillator(); sub.type = "sine"; sub.frequency.value = freq;
+        const subG = off.createGain(); subG.gain.value = o.sub == null ? 0.45 : o.sub;
+        const lp = off.createBiquadFilter(); lp.type = "lowpass";
+        lp.frequency.setValueAtTime(o.lpf || 900, t);
+        lp.Q.value = o.q || 0.7;
+        const g = off.createGain();
+        const a = o.a || 0.012;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + a);
+        g.gain.exponentialRampToValueAtTime(Math.max(v * (o.sus == null ? 0.68 : o.sus), 0.0003), t + Math.min(dur * 0.6, 0.18));
+        g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+        o1.connect(lp); sub.connect(subG); subG.connect(lp); lp.connect(g);
+        let out = g;
+        if (o.drive) {
+          const ws = off.createWaveShaper(); ws.curve = trDriveCurve(o.drive); ws.oversample = "2x";
+          g.connect(ws); out = ws;
+        }
+        E.pan(out, dest, o.pan || 0);
+        o1.start(t); sub.start(t);
+        o1.stop(t + dur + 0.03); sub.stop(t + dur + 0.03);
+        if (o.click) {
+          const n = E.nsrc(t, 0.02);
+          const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1800;
+          const ng = off.createGain();
+          ng.gain.setValueAtTime(v * 0.35, t);
+          ng.gain.exponentialRampToValueAtTime(0.0004, t + 0.012);
+          n.connect(hp); hp.connect(ng); E.pan(ng, dest, o.pan || 0);
+        }
+      };
+
+      E.piano = function (dest, t, freq, dur, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.22 : vel;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + (o.a || 0.006));
+        g.gain.exponentialRampToValueAtTime(Math.max(v * 0.32, 0.0002), t + 0.3);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + dur);
+        const lp = off.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = o.bright || 3200; lp.Q.value = 0.5;
+        g.connect(lp); E.pan(lp, dest, o.pan || 0);
+        const parts = o.parts || [[1, 1], [2, 0.42], [3, 0.2], [4, 0.11], [5, 0.055], [6, 0.028]];
+        const det = o.inharm || 0.00035;
+        parts.forEach(function (p) {
+          const osc = off.createOscillator();
+          osc.type = "sine";
+          osc.frequency.value = freq * p[0] * (1 + det * (p[0] * p[0] - 1));
+          osc.detune.value = (Math.random() * 2 - 1) * 3;
+          const og = off.createGain(); og.gain.value = p[1];
+          osc.connect(og); og.connect(g);
+          osc.start(t); osc.stop(t + dur + 0.05);
+        });
+        if (o.hammer !== false) {
+          const n = E.nsrc(t, 0.02);
+          const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = Math.min(4000, freq * 4); bp.Q.value = 1.4;
+          const ng = off.createGain();
+          ng.gain.setValueAtTime(v * 0.18, t);
+          ng.gain.exponentialRampToValueAtTime(0.0004, t + 0.014);
+          n.connect(bp); bp.connect(ng); E.pan(ng, dest, o.pan || 0);
+        }
+      };
+
+      E.lead = function (dest, t, freq, dur, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.16 : vel;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + (o.a || 0.004));
+        g.gain.exponentialRampToValueAtTime(Math.max(v * 0.25, 0.0002), t + dur * 0.4);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + dur);
+        const lp = off.createBiquadFilter(); lp.type = "lowpass";
+        lp.frequency.setValueAtTime(o.f0 || 5200, t);
+        lp.frequency.exponentialRampToValueAtTime(o.f1 || 900, t + dur);
+        lp.Q.value = o.q || 6;
+        g.connect(lp); E.pan(lp, dest, o.pan || 0);
+        const osc = off.createOscillator(); osc.type = o.type || "square"; osc.frequency.value = freq;
+        const og = off.createGain(); og.gain.value = 1;
+        osc.connect(og); og.connect(g);
+        osc.start(t); osc.stop(t + dur + 0.02);
+      };
+
+      E.pad = function (dest, t, freq, dur, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.16 : vel;
+        const a = o.a || 0.7, r = o.r || 0.7;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(v, t + a);
+        g.gain.setValueAtTime(v, t + Math.max(a, dur - r));
+        g.gain.exponentialRampToValueAtTime(0.0004, t + dur);
+        const lp = off.createBiquadFilter(); lp.type = "lowpass";
+        lp.frequency.setValueAtTime(o.f0 || 700, t);
+        lp.frequency.linearRampToValueAtTime(o.f1 || 2200, t + dur * 0.55);
+        lp.Q.value = 0.6;
+        g.connect(lp); E.pan(lp, dest, o.pan || 0);
+        const dets = o.dets || [-7, 0, 7];
+        dets.forEach(function (dt) {
+          const osc = off.createOscillator();
+          osc.type = o.type || "sawtooth";
+          osc.frequency.value = freq;
+          osc.detune.value = dt;
+          const og = off.createGain(); og.gain.value = 1 / dets.length;
+          osc.connect(og); og.connect(g);
+          osc.start(t); osc.stop(t + dur + 0.05);
+        });
+      };
+
+      E.bell = function (dest, t, freq, dur, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.1 : vel;
+        const car = off.createOscillator(); car.type = "sine"; car.frequency.value = freq;
+        const mod = off.createOscillator(); mod.type = "sine"; mod.frequency.value = freq * (o.ratio || 1.41);
+        const mg = off.createGain();
+        mg.gain.setValueAtTime(freq * (o.index || 1.4), t);
+        mg.gain.exponentialRampToValueAtTime(freq * 0.04, t + dur * 0.75);
+        mod.connect(mg); mg.connect(car.frequency);
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + dur);
+        car.connect(g); E.pan(g, dest, o.pan || 0);
+        car.start(t); mod.start(t);
+        car.stop(t + dur + 0.05); mod.stop(t + dur + 0.05);
+      };
+
+      E.brass = function (dest, t, freq, dur, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.18 : vel;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(v, t + (o.a || 0.018));
+        g.gain.exponentialRampToValueAtTime(Math.max(v * 0.6, 0.0003), t + dur * 0.45);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + dur);
+        const lp = off.createBiquadFilter(); lp.type = "lowpass";
+        lp.frequency.setValueAtTime(o.f0 || 800, t);
+        lp.frequency.exponentialRampToValueAtTime(o.f1 || 2600, t + 0.07);
+        lp.frequency.exponentialRampToValueAtTime(o.f2 || 1100, t + dur);
+        lp.Q.value = 1.1;
+        g.connect(lp); E.pan(lp, dest, o.pan || 0);
+        [0, 8, -8].forEach(function (dt) {
+          const osc = off.createOscillator(); osc.type = "sawtooth";
+          osc.frequency.value = freq; osc.detune.value = dt;
+          const og = off.createGain(); og.gain.value = 0.33;
+          osc.connect(og); og.connect(g);
+          osc.start(t); osc.stop(t + dur + 0.03);
+        });
+      };
+
+      E.gtr = function (dest, t, freq, dur, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.2 : vel;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(v, t + (o.a || 0.006));
+        g.gain.setValueAtTime(v, t + Math.max(0.01, dur - 0.05));
+        g.gain.exponentialRampToValueAtTime(0.0004, t + dur);
+        const ws = off.createWaveShaper(); ws.curve = trDriveCurve(o.drive || 6); ws.oversample = "4x";
+        const lp = off.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = o.tone || 4200; lp.Q.value = 1.1;
+        const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = o.hp || 100;
+        g.connect(ws); ws.connect(lp); lp.connect(hp); E.pan(hp, dest, o.pan || 0);
+        [0, -6, 6].forEach(function (dt) {
+          const osc = off.createOscillator(); osc.type = "sawtooth";
+          osc.frequency.value = freq; osc.detune.value = dt;
+          const og = off.createGain(); og.gain.value = 0.33;
+          osc.connect(og); og.connect(g);
+          osc.start(t); osc.stop(t + dur + 0.02);
+        });
+      };
+
+      const ksCache = {};
+      E.ksBuf = function (damp, sec) {
+        const key = damp.toFixed(4) + ":" + sec.toFixed(2);
+        if (ksCache[key]) return ksCache[key];
+        const base = 220;
+        const len = Math.max(2, Math.round(sr / base));
+        const n = Math.round(sec * sr);
+        const buf = off.createBuffer(1, n, sr);
+        const d = buf.getChannelData(0);
+        const line = new Float32Array(len);
+        for (let i = 0; i < len; i++) line[i] = Math.random() * 2 - 1;
+        let idx = 0;
+        for (let i = 0; i < n; i++) {
+          const cur = line[idx];
+          const nxt = line[(idx + 1) % len];
+          d[i] = cur;
+          line[idx] = (cur + nxt) * 0.5 * damp;
+          idx = (idx + 1) % len;
+        }
+        ksCache[key] = buf;
+        return buf;
+      };
+      E.pluck = function (dest, t, freq, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.34 : vel;
+        const sec = o.dec || 1.4;
+        const src = off.createBufferSource();
+        src.buffer = E.ksBuf(o.damp || 0.9965, sec);
+        const rate = freq / 220;
+        src.playbackRate.value = rate;
+        const g = off.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(v, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + sec / Math.max(0.8, rate));
+        const lp = off.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = o.tone || 5200; lp.Q.value = 0.6;
+        src.connect(lp); lp.connect(g); E.pan(g, dest, o.pan || 0);
+        src.start(t); src.stop(t + sec + 0.05);
+        if (o.pick !== false) {
+          const n = E.nsrc(t, 0.025);
+          const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 2800; bp.Q.value = 1.2;
+          const ng = off.createGain();
+          ng.gain.setValueAtTime(v * 0.22, t);
+          ng.gain.exponentialRampToValueAtTime(0.0004, t + 0.02);
+          n.connect(bp); bp.connect(ng); E.pan(ng, dest, o.pan || 0);
+        }
+      };
+
+      const VOWELS = {
+        "아": { f1: 850, f2: 1220, f3: 2810 },
+        "에": { f1: 530, f2: 1780, f3: 2540 },
+        "이": { f1: 300, f2: 2280, f3: 2960 },
+        "오": { f1: 480, f2: 880, f3: 2450 },
+        "우": { f1: 330, f2: 790, f3: 2340 }
+      };
+      E.vowels = VOWELS;
+      E.voice = function (dest, t, freq, dur, vel, o) {
+        o = o || {};
+        const v = vel == null ? 0.26 : vel;
+        const f = VOWELS[o.vowel] || VOWELS["아"];
+        const shift = o.formant || 1.05;
+        const a = o.a || 0.05, r = o.r || 0.13;
+        const out = off.createGain();
+        out.gain.setValueAtTime(0.0001, t);
+        out.gain.linearRampToValueAtTime(v, t + a);
+        out.gain.setValueAtTime(v, t + Math.max(a, dur - r));
+        out.gain.exponentialRampToValueAtTime(0.0004, t + dur);
+        E.pan(out, dest, o.pan || 0);
+
+        const src = off.createOscillator();
+        src.type = "sawtooth";
+        src.frequency.setValueAtTime(freq, t);
+        const lfo = off.createOscillator(); lfo.type = "sine"; lfo.frequency.value = o.vib || 5.4;
+        const lfoG = off.createGain();
+        lfoG.gain.setValueAtTime(0, t);
+        lfoG.gain.linearRampToValueAtTime(o.vibDepth || 15, t + Math.min(dur * 0.55, 0.4));
+        lfo.connect(lfoG); lfoG.connect(src.detune);
+        lfo.start(t); lfo.stop(t + dur + 0.05);
+
+        const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 110; hp.Q.value = 0.6;
+        src.connect(hp);
+
+        [[f.f1, 1.0, 8], [f.f2, 0.62, 9], [f.f3, 0.3, 11]].forEach(function (b) {
+          const bp = off.createBiquadFilter();
+          bp.type = "bandpass"; bp.frequency.value = b[0] * shift; bp.Q.value = b[2];
+          const bg = off.createGain(); bg.gain.value = b[1];
+          hp.connect(bp); bp.connect(bg); bg.connect(out);
+        });
+        const body = off.createBiquadFilter(); body.type = "lowpass"; body.frequency.value = 420;
+        const bodyG = off.createGain(); bodyG.gain.value = 0.16;
+        hp.connect(body); body.connect(bodyG); bodyG.connect(out);
+
+        const n = E.nsrc(t, dur + 0.05);
+        const bpN = off.createBiquadFilter(); bpN.type = "bandpass"; bpN.frequency.value = o.air || 6200; bpN.Q.value = 1.1;
+        const ng = off.createGain();
+        ng.gain.setValueAtTime(0.0001, t);
+        ng.gain.linearRampToValueAtTime(v * 0.13, t + a * 0.9);
+        ng.gain.setValueAtTime(v * 0.13, t + Math.max(a, dur - r));
+        ng.gain.exponentialRampToValueAtTime(0.0002, t + dur);
+        n.connect(bpN); bpN.connect(ng); ng.connect(out);
+
+        src.start(t); src.stop(t + dur + 0.05);
+      };
+
+      E.crackle = function (dest, t0, dur, density, vel) {
+        const count = Math.round(dur * (density || 3));
+        for (let i = 0; i < count; i++) {
+          const tt = t0 + Math.random() * dur;
+          const n = E.nsrc(tt, 0.004);
+          const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1400;
+          const g = off.createGain();
+          g.gain.setValueAtTime((0.015 + Math.random() * 0.05) * (vel || 1), tt);
+          g.gain.exponentialRampToValueAtTime(0.0002, tt + 0.004);
+          n.connect(hp); hp.connect(g); E.pan(g, dest, (Math.random() * 2 - 1) * 0.6);
+        }
+      };
+
+      E.hiss = function (dest, t, dur, level, cutoff) {
+        const n = E.nsrc(t, dur);
+        const lp = off.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = cutoff || 1800;
+        const g = off.createGain(); g.gain.value = level || 0.01;
+        n.connect(lp); lp.connect(g); g.connect(dest);
+      };
+
+      return E;
+    }
+
+    /* ── 라우드니스 정규화(클리핑 방지 헤드룸 유지) ── */
+    function loudnessMatch(buffer, targetRms, peakCap) {
+      let sum = 0, n = 0, peak = 0;
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const d = buffer.getChannelData(c);
+        for (let i = 0; i < d.length; i++) {
+          const v = d[i];
+          sum += v * v; n++;
+          const a = Math.abs(v);
+          if (a > peak) peak = a;
+        }
+      }
+      if (!n) return;
+      const rms = Math.sqrt(sum / n);
+      if (rms < 1e-8) return;
+      let g = targetRms / rms;
+      if (peak * g > peakCap) g = peakCap / Math.max(peak, 1e-9);
+      if (Math.abs(g - 1) < 1e-4) return;
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const d = buffer.getChannelData(c);
+        for (let i = 0; i < d.length; i++) d[i] *= g;
+      }
+    }
+
+    function trRenderTrack(sampleRate, seconds, build) {
+      const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const off = new Offline(2, Math.max(1, Math.round(seconds * sampleRate)), sampleRate);
+      const E = trEngine(off, sampleRate);
+      const bus = off.createGain();
+      bus.gain.value = 1;
+      bus.connect(off.destination);
+      build(E, bus, off, sampleRate);
+      return off.startRendering().then(function (buffer) {
+        loudnessMatch(buffer, 0.105, 0.85);
+        applyEdgeFade(buffer, 0.01);
+        return buffer;
+      });
+    }
+
+    /* ── #2 드럼 & 퍼커션 그루브 (110BPM) ── */
+    function renderTrackPerc(sampleRate) {
+      const beat = 60 / 110, bars = 4, sec = bars * 4 * beat;
+      return trRenderTrack(sampleRate, sec, function (E, bus) {
+        for (let bar = 0; bar < bars; bar++) {
+          const t0 = bar * 4 * beat;
+          [[0, 1.0], [0.75, 0.78], [1.5, 0.6], [2.5, 0.92], [3.25, 0.7]].forEach(function (p) {
+            E.kick(bus, t0 + p[0] * beat, p[1], { dec: 0.3, f0: 150, f1: 52 });
+          });
+          E.snare(bus, t0 + 1 * beat, 0.9, { dec: 0.16 });
+          E.snare(bus, t0 + 3 * beat, 0.84, { dec: 0.15 });
+          E.snare(bus, t0 + 1.75 * beat, 0.2, { dec: 0.08, tone: false });
+          E.snare(bus, t0 + 3.75 * beat, 0.26, { dec: 0.09, tone: false });
+          for (let i = 0; i < 8; i++) {
+            const open = (bar % 2 === 1) && i === 7;
+            E.hat(bus, t0 + i * 0.5 * beat, i % 2 ? 0.5 : 0.26, open, {});
+          }
+          for (let i = 0; i < 16; i++) {
+            E.shaker(bus, t0 + i * 0.25 * beat, i % 4 === 2 ? 0.4 : 0.2, {});
+          }
+          [[0.5, 300, 0.55, -0.38], [1.25, 220, 0.38, 0.32], [1.75, 330, 0.48, -0.3], [2.75, 245, 0.44, 0.34], [3.5, 350, 0.5, -0.36]].forEach(function (c) {
+            E.conga(bus, t0 + c[0] * beat, c[2], { freq: c[1], pan: c[3] });
+          });
+          E.shaker(bus, t0 + 1 * beat, 0.55, { freq: 8200, pan: 0.5 });
+          E.shaker(bus, t0 + 3 * beat, 0.55, { freq: 8200, pan: 0.5 });
+          E.rim(bus, t0 + 1.5 * beat, 0.35, { freq: 2600, pan: 0.25 });
+          E.rim(bus, t0 + 3.5 * beat, 0.3, { freq: 2600, pan: 0.25 });
+          if (bar === 1 || bar === 3) {
+            [[3.0, 270], [3.25, 225], [3.5, 185], [3.75, 150]].forEach(function (f, i) {
+              E.tom(bus, t0 + f[0] * beat, 0.5 + i * 0.07, { f0: f[1], f1: f[1] * 0.6, dec: 0.22, pan: 0.25 - i * 0.15 });
+            });
+          }
+        }
+      });
+    }
+
+    /* ── #3 일렉트로닉 (128BPM) ── */
+    function renderTrackElectronic(sampleRate) {
+      const beat = 60 / 128, bars = 4, sec = bars * 4 * beat;
+      const prog = [
+        { root: 55.0, chord: [220.0, 261.63, 329.63] },
+        { root: 55.0, chord: [220.0, 261.63, 392.0] },
+        { root: 65.41, chord: [261.63, 329.63, 392.0] },
+        { root: 49.0, chord: [196.0, 246.94, 293.66] }
+      ];
+      return trRenderTrack(sampleRate, sec, function (E, bus) {
+        for (let bar = 0; bar < bars; bar++) {
+          const t0 = bar * 4 * beat;
+          const ch = prog[bar];
+          for (let b = 0; b < 4; b++) E.kick(bus, t0 + b * beat, b === 0 ? 0.95 : 0.82, { dec: 0.34, f0: 120, f1: 46, drive: 1.6 });
+          E.clap(bus, t0 + 1 * beat, 0.72);
+          E.clap(bus, t0 + 3 * beat, 0.72);
+          for (let b = 0; b < 4; b++) E.hat(bus, t0 + (b + 0.5) * beat, 0.6, true, { dec: 0.2, hp: 8200 });
+          for (let i = 0; i < 16; i++) E.hat(bus, t0 + i * 0.25 * beat, i % 4 === 2 ? 0.32 : 0.15, false, {});
+          const patt = [0, 0, 12, 0, 7, 0, 0, 3];
+          for (let i = 0; i < 8; i++) {
+            const f = ch.root * Math.pow(2, patt[i] / 12);
+            E.bass(bus, t0 + i * 0.5 * beat, f, 0.4 * beat, 0.85, { type: "sine", sub: 0.62, lpf: 240, a: 0.008, drive: 1.4 });
+          }
+          const arp = [ch.chord[0], ch.chord[1], ch.chord[2], ch.chord[0] * 2];
+          for (let i = 0; i < 16; i++) {
+            E.lead(bus, t0 + i * 0.25 * beat, arp[i % 4], 0.11 * beat, i % 4 === 0 ? 0.2 : 0.14, {
+              f0: 6200, f1: 1200, q: 7, pan: i % 2 ? 0.34 : -0.34
+            });
+          }
+          ch.chord.forEach(function (f, i) {
+            E.pad(bus, t0, f, 0.45 * beat, 0.1, { a: 0.012, r: 0.1, f0: 600, f1: 3600, type: "sawtooth", dets: [-9, 0, 9], pan: (i - 1) * 0.4 });
+          });
+        }
+      });
+    }
+
+    /* ── #4 로파이 재즈 피아노 & 워킹 베이스 (90BPM) ── */
+    function renderTrackLofi(sampleRate) {
+      const beat = 60 / 90, bars = 4, sec = bars * 4 * beat;
+      const prog = [
+        { walk: [73.42, 87.31, 110.0, 116.54], notes: [146.83, 174.61, 220.0, 261.63, 329.63] },
+        { walk: [98.0, 123.47, 146.83, 138.59], notes: [196.0, 246.94, 293.66, 349.23, 392.0] },
+        { walk: [65.41, 82.41, 98.0, 110.0], notes: [130.81, 164.81, 196.0, 246.94, 293.66] },
+        { walk: [110.0, 138.59, 164.81, 155.56], notes: [220.0, 277.18, 329.63, 392.0, 440.0] }
+      ];
+      return trRenderTrack(sampleRate, sec, function (E, bus) {
+        E.hiss(bus, 0, sec, 0.011, 1700);
+        for (let bar = 0; bar < bars; bar++) {
+          const t0 = bar * 4 * beat;
+          const ch = prog[bar];
+          ch.walk.forEach(function (f, i) {
+            E.bass(bus, t0 + i * beat, f, 0.92 * beat, 0.62, { type: "triangle", lpf: 720, sub: 0.32, a: 0.02, sus: 0.55 });
+          });
+          [[0, 0.13], [2, 0.11], [3.5, 0.09]].forEach(function (h) {
+            ch.notes.forEach(function (f, i) {
+              E.piano(bus, t0 + h[0] * beat, f, 1.5 * beat, h[1] * (1 - i * 0.06), {
+                bright: 2100, hammer: i === 0, pan: (i - 2) * 0.14
+              });
+            });
+          });
+          [1, 3].forEach(function (b) {
+            E.snare(bus, t0 + b * beat, 0.3, { dec: 0.24, freq: 2400, tone: false, pan: -0.16 });
+          });
+          for (let i = 0; i < 8; i++) {
+            E.hat(bus, t0 + (i * 0.5 + (i % 2 ? 0.06 : 0)) * beat, i % 2 ? 0.2 : 0.13, false, { hp: 6400, pan: 0.24 });
+          }
+          E.crackle(bus, t0, 4 * beat, 4, 0.85);
+        }
+      });
+    }
+
+    /* ── #5 팝 보컬 & 피아노 발라드 (82BPM, 포먼트 보컬) ── */
+    function renderTrackVocalBallad(sampleRate) {
+      const beat = 60 / 82, bars = 4, sec = bars * 4 * beat;
+      const prog = [
+        { bass: 55.0, notes: [220.0, 277.18, 329.63, 440.0] },
+        { bass: 46.25, notes: [185.0, 220.0, 277.18, 369.99] },
+        { bass: 73.42, notes: [220.0, 293.66, 369.99, 440.0] },
+        { bass: 82.41, notes: [207.65, 246.94, 329.63, 415.3] }
+      ];
+      const melody = [
+        { b: 0.0, d: 1.4, f: 440.0, v: "아" },
+        { b: 1.6, d: 0.8, f: 523.25, v: "에" },
+        { b: 2.6, d: 1.1, f: 493.88, v: "이" },
+        { b: 4.0, d: 1.0, f: 440.0, v: "오" },
+        { b: 5.05, d: 0.6, f: 415.3, v: "우" },
+        { b: 5.8, d: 1.3, f: 440.0, v: "아" },
+        { b: 8.0, d: 1.0, f: 369.99, v: "에" },
+        { b: 9.05, d: 0.8, f: 440.0, v: "이" },
+        { b: 10.1, d: 0.9, f: 493.88, v: "오" },
+        { b: 11.2, d: 1.0, f: 440.0, v: "우" },
+        { b: 13.2, d: 1.5, f: 523.25, v: "아" },
+        { b: 14.9, d: 0.9, f: 493.88, v: "에" }
+      ];
+      return trRenderTrack(sampleRate, sec, function (E, bus) {
+        for (let bar = 0; bar < bars; bar++) {
+          const t0 = bar * 4 * beat;
+          const ch = prog[bar];
+          E.bass(bus, t0, ch.bass, 3.7 * beat, 0.5, { type: "sine", lpf: 500, sub: 0.5, a: 0.05, sus: 0.8 });
+          ch.notes.forEach(function (f, i) {
+            E.piano(bus, t0, f, 3.8 * beat, 0.075, { bright: 2600, hammer: i === 0, pan: (i - 1.5) * 0.18 });
+            E.piano(bus, t0 + (2 + i * 0.5) * beat, f, 1.6 * beat, 0.05, { bright: 2400, hammer: false, pan: (1.5 - i) * 0.16 });
+          });
+          E.kick(bus, t0, 0.42, { dec: 0.3, f0: 120, f1: 48 });
+          E.kick(bus, t0 + 2 * beat, 0.36, { dec: 0.3, f0: 118, f1: 48 });
+          [1, 3].forEach(function (b) { E.snare(bus, t0 + b * beat, 0.22, { dec: 0.24, freq: 2200, tone: false, pan: 0.1 }); });
+          for (let i = 0; i < 8; i++) E.hat(bus, t0 + i * 0.5 * beat, i % 2 ? 0.14 : 0.09, false, { hp: 7000 });
+        }
+        melody.forEach(function (m) {
+          const t = m.b * beat, dur = m.d * beat;
+          E.voice(bus, t, m.f, dur, 0.3, { vowel: m.v, formant: 1.06, vib: 5.5, vibDepth: 16, a: 0.045, r: 0.14, pan: -0.12 });
+          E.voice(bus, t + 0.012, m.f * 0.84, dur * 0.96, 0.11, { vowel: "오", formant: 1.0, vib: 5.2, vibDepth: 12, a: 0.09, r: 0.18, pan: 0.34 });
+          E.voice(bus, t + 0.02, m.f * 2, dur * 0.9, 0.045, { vowel: m.v, formant: 1.1, vib: 5.8, vibDepth: 10, a: 0.1, r: 0.2, pan: 0.05 });
+        });
+      });
+    }
+
+    /* ── #6 펑키 슬랩 베이스 & 클라비넷 (115BPM) ── */
+    function renderTrackFunk(sampleRate) {
+      const beat = 60 / 115, bars = 4, sec = bars * 4 * beat;
+      const E1 = 41.2, roots = [41.2, 41.2, 49.0, 43.65];
+      return trRenderTrack(sampleRate, sec, function (E, bus) {
+        for (let bar = 0; bar < bars; bar++) {
+          const t0 = bar * 4 * beat;
+          const root = roots[bar];
+          [[0, root, 1], [0.75, root * 2, 0], [1.5, root, 1], [1.75, root * 3, 0], [2.0, root, 1], [2.75, root * 2, 0], [3.25, root, 1], [3.5, root * 2, 0]].forEach(function (s) {
+            const isPop = s[2] === 0;
+            E.bass(bus, t0 + s[0] * beat, s[1], (isPop ? 0.2 : 0.16) * beat, isPop ? 0.6 : 0.78, {
+              type: "sawtooth", lpf: isPop ? 2600 : 1800, q: 2.2, sub: 0.3,
+              bend: isPop ? 1.5 : 2.2, click: true, a: 0.004, sus: 0.4, pan: isPop ? 0.08 : -0.05
+            });
+          });
+          const chord = [329.63, 392.0, 493.88, 587.33];
+          [[0, 0.9], [0.75, 0.7], [1.5, 0.85], [2.0, 0.7], [2.5, 0.8], [3.0, 0.6], [3.5, 0.85]].forEach(function (h) {
+            chord.forEach(function (f, i) {
+              E.lead(bus, t0 + h[0] * beat, f, 0.14 * beat, h[1] * 0.12, {
+                type: "sawtooth", f0: 3400, f1: 800, q: 4, pan: (i - 1.5) * 0.22
+              });
+            });
+          });
+          E.kick(bus, t0, 0.9, { dec: 0.26, f0: 140, f1: 50 });
+          E.kick(bus, t0 + 2.75 * beat, 0.6, { dec: 0.2, f0: 140, f1: 52 });
+          E.kick(bus, t0 + 3.5 * beat, 0.5, { dec: 0.18, f0: 140, f1: 52 });
+          E.snare(bus, t0 + 1 * beat, 0.85, { dec: 0.15, freq: 2100 });
+          E.snare(bus, t0 + 3 * beat, 0.85, { dec: 0.15, freq: 2100 });
+          for (let i = 0; i < 16; i++) E.hat(bus, t0 + i * 0.25 * beat, i % 4 === 0 ? 0.3 : 0.14, false, {});
+        }
+      });
+    }
+
+    /* ── #7 시네마틱 앰비언트 패드 & 여성 코러스 (75BPM) ── */
+    function renderTrackCinematic(sampleRate) {
+      const beat = 60 / 75, bars = 4, sec = bars * 4 * beat;
+      return trRenderTrack(sampleRate, sec, function (E, bus) {
+        const half = 2 * 4 * beat;
+        const layers = [
+          { t: 0, dur: sec, notes: [73.42, 146.83, 174.61, 220.0, 329.63] },
+          { t: half, dur: half, notes: [58.27, 116.54, 146.83, 174.61, 293.66] }
+        ];
+        layers.forEach(function (L) {
+          L.notes.forEach(function (f, i) {
+            E.pad(bus, L.t, f, L.dur, 0.12, {
+              a: 1.1, r: 1.3, f0: 480, f1: 2000, dets: [-9, -3, 3, 9],
+              pan: (i - 2) * 0.3
+            });
+          });
+        });
+        E.bass(bus, 0, 36.71, sec - 0.1, 0.42, { type: "sine", lpf: 320, sub: 0.6, a: 0.6, sus: 0.85 });
+        const choir = [
+          { t: 0, d: 3.6 * beat, f: 293.66, v: "우", p: -0.42 },
+          { t: 0.4 * beat, d: 3.4 * beat, f: 349.23, v: "오", p: 0.05 },
+          { t: 1.2 * beat, d: 3.2 * beat, f: 440.0, v: "우", p: 0.45 },
+          { t: 2.2 * beat, d: 2.6 * beat, f: 523.25, v: "오", p: -0.2 },
+          { t: half, d: 4.2 * beat, f: 233.08, v: "우", p: -0.38 },
+          { t: half + 0.5 * beat, d: 4.0 * beat, f: 293.66, v: "오", p: 0.12 },
+          { t: half + 1.4 * beat, d: 3.6 * beat, f: 349.23, v: "우", p: 0.42 }
+        ];
+        choir.forEach(function (c) {
+          E.voice(bus, c.t, c.f, c.d, 0.14, {
+            vowel: c.v, formant: 1.08, a: 0.55, r: 0.9, vib: 4.6, vibDepth: 20, air: 7000, pan: c.p
+          });
+        });
+        E.bell(bus, 0, 1174.66, 3.4, 0.085, { ratio: 1.41, index: 1.2, pan: 0.5 });
+        E.bell(bus, 1.5 * 4 * beat, 880.0, 3.0, 0.07, { ratio: 2.01, index: 1.0, pan: -0.5 });
+        E.bell(bus, 2 * 4 * beat + 2 * beat, 1396.91, 2.6, 0.06, { ratio: 1.41, index: 0.9, pan: 0.3 });
+        E.bell(bus, 3 * 4 * beat + 2.5 * beat, 1046.5, 2.2, 0.055, { ratio: 1.6, index: 0.8, pan: -0.3 });
+        E.hiss(bus, 0, sec, 0.016, 11000);
+      });
+    }
+
+    /* ── #8 모던 록 기타 리프 & 락 드럼 (132BPM) ── */
+    function renderTrackRock(sampleRate) {
+      const beat = 60 / 132, bars = 4, sec = bars * 4 * beat;
+      const riff = [
+        [0, 82.41], [0.5, 82.41], [1, 98.0], [1.5, 82.41], [2, 110.0], [2.5, 82.41], [3, 123.47], [3.5, 146.83]
+      ];
+      return trRenderTrack(sampleRate, sec, function (E, bus) {
+        for (let bar = 0; bar < bars; bar++) {
+          const t0 = bar * 4 * beat;
+          riff.forEach(function (r, i) {
+            const dur = (i % 4 === 3 ? 0.42 : 0.3) * beat;
+            E.gtr(bus, t0 + r[0] * beat, r[1], dur, 0.2, { pan: -0.42, drive: 7, tone: 4000 });
+            E.gtr(bus, t0 + r[0] * beat, r[1] * 1.4983, dur, 0.16, { pan: 0.42, drive: 7, tone: 4600 });
+            E.bass(bus, t0 + r[0] * beat, r[1] / 2, dur * 1.1, 0.5, { type: "sawtooth", lpf: 700, sub: 0.5, a: 0.006, sus: 0.6 });
+          });
+          E.kick(bus, t0, 0.95, { dec: 0.26, f0: 150, f1: 48, drive: 2 });
+          E.kick(bus, t0 + 0.75 * beat, 0.7, { dec: 0.2, f0: 145, f1: 50 });
+          E.kick(bus, t0 + 2 * beat, 0.85, { dec: 0.24, f0: 150, f1: 48 });
+          E.kick(bus, t0 + 2.5 * beat, 0.7, { dec: 0.2, f0: 145, f1: 50 });
+          E.kick(bus, t0 + 3.5 * beat, 0.7, { dec: 0.2, f0: 145, f1: 50 });
+          E.snare(bus, t0 + 1 * beat, 0.95, { dec: 0.19, freq: 1800 });
+          E.snare(bus, t0 + 3 * beat, 0.95, { dec: 0.19, freq: 1800 });
+          for (let i = 0; i < 8; i++) E.hat(bus, t0 + i * 0.5 * beat, i % 2 ? 0.34 : 0.2, false, { hp: 7600 });
+          if (bar === 0 || bar === 2) {
+            const n = E.nsrc(t0, 1.2);
+            const hp = offCrashFilters(E, 4200);
+            const g = E.off.createGain();
+            g.gain.setValueAtTime(0.22, t0);
+            g.gain.exponentialRampToValueAtTime(0.0004, t0 + 1.1);
+            n.connect(hp); hp.connect(g); E.pan(g, bus, 0.3);
+          }
+        }
+      });
+    }
+    function offCrashFilters(E, f) {
+      const hp = E.off.createBiquadFilter();
+      hp.type = "highpass"; hp.frequency.value = f;
+      return hp;
+    }
+
+    /* ── #9 보사노바 나일론 기타 & 림샷 (105BPM) ── */
+    function renderTrackBossa(sampleRate) {
+      const beat = 60 / 105, bars = 4, sec = bars * 4 * beat;
+      const prog = [
+        { root: 110.0, notes: [220.0, 261.63, 329.63, 392.0] },
+        { root: 73.42, notes: [174.61, 220.0, 261.63, 349.23] },
+        { root: 98.0, notes: [196.0, 246.94, 293.66, 349.23] },
+        { root: 65.41, notes: [196.0, 246.94, 261.63, 329.63] }
+      ];
+      return trRenderTrack(sampleRate, sec, function (E, bus) {
+        for (let bar = 0; bar < bars; bar++) {
+          const t0 = bar * 4 * beat;
+          const ch = prog[bar];
+          [0, 2.5].forEach(function (b) {
+            E.pluck(bus, t0 + b * beat, ch.root, 0.3, { tone: 3200, pan: -0.2, dec: 1.3, damp: 0.995 });
+          });
+          [0.5, 1.5, 3, 3.5].forEach(function (b) {
+            ch.notes.forEach(function (f, i) {
+              E.pluck(bus, t0 + b * beat + i * 0.012, f, 0.16, { tone: 4800, pan: 0.18 + (i - 1.5) * 0.1, dec: 1.1, damp: 0.997 });
+            });
+          });
+          E.rim(bus, t0 + 1 * beat, 0.6, { freq: 2300, tone: 1550, pan: 0.06 });
+          E.rim(bus, t0 + 3 * beat, 0.55, { freq: 2300, tone: 1550, pan: 0.06 });
+          E.kick(bus, t0, 0.4, { dec: 0.24, f0: 110, f1: 52 });
+          E.kick(bus, t0 + 2 * beat, 0.35, { dec: 0.22, f0: 110, f1: 52 });
+          for (let i = 0; i < 16; i++) E.shaker(bus, t0 + i * 0.25 * beat, i % 4 === 0 ? 0.3 : 0.16, { freq: 7600, pan: 0.4 });
+          [0, 1.5, 2, 3.5].forEach(function (b, i) {
+            E.bass(bus, t0 + b * beat, ch.root / (i % 2 ? 1.5 : 1), 0.7 * beat, 0.45, { type: "triangle", lpf: 640, sub: 0.3, a: 0.02, sus: 0.5 });
+          });
+        }
+      });
+    }
+
+    /* ── #10 힙합 붐뱁 & 브라스 찹 (92BPM) ── */
+    function renderTrackBoomBap(sampleRate) {
+      const beat = 60 / 92, bars = 4, sec = bars * 4 * beat;
+      const prog = [
+        { root: 82.41, chord: [246.94, 293.66, 329.63] },
+        { root: 65.41, chord: [261.63, 329.63, 392.0] },
+        { root: 98.0, chord: [246.94, 293.66, 392.0] },
+        { root: 73.42, chord: [220.0, 293.66, 369.99] }
+      ];
+      return trRenderTrack(sampleRate, sec, function (E, bus) {
+        E.hiss(bus, 0, sec, 0.012, 1600);
+        for (let bar = 0; bar < bars; bar++) {
+          const t0 = bar * 4 * beat;
+          const ch = prog[bar];
+          E.kick(bus, t0, 1.0, { dec: 0.5, f0: 120, f1: 42, drive: 2.2 });
+          E.kick(bus, t0 + 1.5 * beat, 0.85, { dec: 0.34, f0: 118, f1: 44 });
+          E.kick(bus, t0 + 2.5 * beat, 0.9, { dec: 0.4, f0: 120, f1: 43 });
+          E.snare(bus, t0 + 1 * beat, 0.95, { dec: 0.22, freq: 1500, tone0: 205 });
+          E.snare(bus, t0 + 3 * beat, 0.95, { dec: 0.22, freq: 1500, tone0: 205 });
+          E.snare(bus, t0 + 2.75 * beat, 0.24, { dec: 0.08, tone: false });
+          for (let i = 0; i < 8; i++) {
+            const sw = (i % 2) ? 0.055 : 0;
+            E.hat(bus, t0 + (i * 0.5 + sw) * beat, i % 2 ? 0.3 : 0.18, false, { hp: 6800, pan: 0.2 });
+          }
+          ch.chord.forEach(function (f, i) {
+            E.brass(bus, t0 + 1.5 * beat, f, 0.16 * beat, 0.13, { pan: (i - 1) * 0.3 });
+          });
+          E.brass(bus, t0 + 2.5 * beat, ch.chord[0], 0.12 * beat, 0.1, { pan: -0.2 });
+          E.bass(bus, t0, ch.root, 1.3 * beat, 0.6, { type: "triangle", lpf: 520, sub: 0.45, a: 0.02, sus: 0.6 });
+          E.bass(bus, t0 + 2 * beat, ch.root * 1.5, 0.9 * beat, 0.45, { type: "triangle", lpf: 520, sub: 0.4, a: 0.02 });
+          E.voice(bus, t0 + 3.75 * beat, 233.08, 0.12 * beat, 0.055, { vowel: "아", formant: 1.0, a: 0.02, r: 0.05, vib: 0, vibDepth: 4, pan: -0.3 });
+          E.crackle(bus, t0, 4 * beat, 5, 1);
+        }
+      });
+    }
+
+    /* ── 트랙 레지스트리 ── */
+    const BUILTIN_TRACKS = [
+      { id: "band120", no: 1, name: "120BPM 기본 밴드 루프", short: "기본 밴드", bpm: 120, desc: "킴·스네어·하이햇 + 베이스 + 일렉피아노", render: renderBuiltInLoop },
+      { id: "perc110", no: 2, name: "드럼 & 퍼커션 그루브 (110BPM)", short: "드럼·퍼커션", bpm: 110, desc: "콩가·탐·셰이커·림 타격 중심 — 컴프·리버브·딜레이 훈련용", render: renderTrackPerc },
+      { id: "electro128", no: 3, name: "일렉트로닉 128BPM", short: "일렉트로닉", bpm: 128, desc: "목직한 서브베이스 + 밝은 하이햇·폴럭 아프", render: renderTrackElectronic },
+      { id: "lofi90", no: 4, name: "로파이 재즈 피아노 (90BPM)", short: "로파이 재즈", bpm: 90, desc: "따뜻한 중역대 피아노 + 워킹 베이스 + 바이닐 노이즈", render: renderTrackLofi },
+      { id: "vocal82", no: 5, name: "팝 보컬 & 피아노 발라드 (82BPM)", short: "팝 보컬 발라드", bpm: 82, desc: "포먼트 합성 보컬 ‘아·에·이·오·우’ + 피아노·하모니", render: renderTrackVocalBallad },
+      { id: "funk115", no: 6, name: "펑키 슬랩 베이스 & 클로비넷 (115BPM)", short: "펑키 슬랩", bpm: 115, desc: "탄력 있는 슬랩 베이스 + 짧은 클로비넷 리듬", render: renderTrackFunk },
+      { id: "cinematic75", no: 7, name: "시네마틱 앰비언트 & 여성 코러스 (75BPM)", short: "시네마틱 코러스", bpm: 75, desc: "넓은 스테레오 패드·벨 + 여성 코러스 보컬", render: renderTrackCinematic },
+      { id: "rock132", no: 8, name: "모던 록 기타 리프 (132BPM)", short: "모던 록", bpm: 132, desc: "디스토션 기타 리프 + 락 드럼·크래시", render: renderTrackRock },
+      { id: "bossa105", no: 9, name: "보사노바 나일론 & 림샷 (105BPM)", short: "보사노바", bpm: 105, desc: "나일론 기타 컴핑 + 깔끔한 림샷·셰이커", render: renderTrackBossa },
+      { id: "boombap92", no: 10, name: "힙합 붐뱁 & 브라스 찹 (92BPM)", short: "붐뱁 힙합", bpm: 92, desc: "단단한 킥·스네어 + 브라스 찹·바이닐 노이즈", render: renderTrackBoomBap }
+    ];
+    const trackById = {};
+    BUILTIN_TRACKS.forEach(function (t) { trackById[t.id] = t; });
+    const trackBuffers = {};
+    const trackPending = {};
+
+    function pickTrackIdExcept(exclude) {
+      const pool = BUILTIN_TRACKS.filter(function (t) { return t.id !== exclude; });
+      const arr = pool.length ? pool : BUILTIN_TRACKS;
+      return arr[Math.floor(Math.random() * arr.length)].id;
+    }
+
+    function ensureTrackBuffer(id) {
+      if (!trackById[id]) id = "band120";
+      if (trackBuffers[id]) return Promise.resolve(trackBuffers[id]);
+      if (trackPending[id]) return trackPending[id];
       initAudio();
-      loopBuffer = await renderBuiltInLoop(ctx.sampleRate);
-      return loopBuffer;
+      const def = trackById[id];
+      const sr = ctx ? ctx.sampleRate : 44100;
+      trackPending[id] = Promise.resolve()
+        .then(function () { return def.render(sr); })
+        .then(function (buf) {
+          trackBuffers[id] = buf;
+          delete trackPending[id];
+          return buf;
+        })
+        .catch(function (err) {
+          delete trackPending[id];
+          throw err;
+        });
+      return trackPending[id];
     }
 
     /* ── 재생 ───────────────────────────────── */
     function getCurrentBuffer() {
-      if (S.sourceId === "loop") return loopBuffer;
+      if (S.sourceId === "loop") return trackBuffers[S.currentTrackId] || null;
       if (S.sourceId === "file") return fileBuffer;
       return pinkBuffer;
     }
 
+    function startBufferSource(buffer) {
+      stopSourceNode();
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const g = ctx.createGain();
+      const t = ctx.currentTime + 0.01;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(1, t + 0.02);
+      src.connect(g); g.connect(eqNode);
+      src.start(t);
+      sourceNode = src;
+      sourceGain = g;
+    }
+
     function stopSourceNode() {
-      if (sourceNode) {
-        try { sourceNode.stop(); } catch (_) {}
-        try { sourceNode.disconnect(); } catch (_) {}
-        sourceNode = null;
+      if (!sourceNode) return;
+      const old = sourceNode, oldGain = sourceGain;
+      sourceNode = null;
+      sourceGain = null;
+      const t = ctx ? ctx.currentTime : 0;
+      try { old.stop(t + 0.03); } catch (_) {}
+      if (oldGain) {
+        try {
+          oldGain.gain.cancelScheduledValues(t);
+          oldGain.gain.setValueAtTime(oldGain.gain.value, t);
+          oldGain.gain.linearRampToValueAtTime(0.0001, t + 0.015);
+        } catch (_) {}
       }
+      setTimeout(function () {
+        try { old.disconnect(); } catch (_) {}
+        if (oldGain) { try { oldGain.disconnect(); } catch (_) {} }
+      }, 120);
+    }
+
+    function refreshTrackPlayback() {
+      if (!S.isPlaying || S.sourceId !== "loop") { updateTrackNow(); return; }
+      const buf = trackBuffers[S.currentTrackId];
+      if (!buf) return;
+      startBufferSource(buf);
+      updateTrackNow();
     }
 
     async function startPlayback() {
@@ -2111,32 +3078,33 @@
         setSourceNote("내 음원 파일을 먼저 선택해 주세요.", true);
         return;
       }
-      if (S.sourceId === "loop" && !loopBuffer) {
-        setSourceNote("무료 내장 트랙을 준비하는 중…", false);
-        try {
-          await ensureLoopBuffer();
-        } catch (e) {
-          S.sourceId = "pink";
-          $("sourceMode").value = "pink";
-          updateSourceNote();
-          setSourceNote("내장 트랙 생성에 실패해 핑크 노이즈로 재생합니다.", true);
+      if (S.sourceId === "loop") {
+        if (!S.currentTrackId) S.currentTrackId = (S.trackSel === "random") ? pickTrackIdExcept(null) : S.trackSel;
+        if (!trackBuffers[S.currentTrackId]) {
+          setSourceNote("무료 내장 트랙을 준비하는 중…", false);
+          updateTrackNow("준비 중…");
+          try {
+            await ensureTrackBuffer(S.currentTrackId);
+          } catch (e) {
+            S.sourceId = "pink";
+            $("sourceMode").value = "pink";
+            updateTrackUI();
+            updateSourceNote();
+            setSourceNote("내장 트랙 생성에 실패해 핑크 노이즈로 재생합니다.", true);
+          }
+          updateTrackNow();
+          if (S.sourceId === "loop") updateSourceNote();
         }
       }
 
       const buffer = getCurrentBuffer();
       if (!buffer) return;
 
-      stopSourceNode();
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      src.loop = true;
-      src.connect(eqNode);
-      src.start(ctx.currentTime + 0.03);
-      sourceNode = src;
-
+      startBufferSource(buffer);
       S.isPlaying = true;
       updatePlayBtn();
       if (S.mode === "eq") updateSourceNote();
+      updateTrackNow();
     }
 
     function stopPlayback() {
@@ -2424,6 +3392,7 @@
       applyFilters();
       renderFreqGrid();
       setEqFeedback("neutral", "새 문제. A/B로 비교하고 주파수를 골라보세요.");
+      rotateTrackForNewQuestion();
     }
 
     function setEqFeedback(type, msg) {
@@ -2563,6 +3532,7 @@
       const srcHint = (S.sourceId === "pink") ? " · 핑크 노이즈는 변화가 일정해 차이를 듣기 어려우니 ‘무료 내장 트랙’을 권장" : "";
       setCompFeedback("neutral", "새 문제 — " + COMP_TYPE_LABEL[type] + ". 들어보고 골라보세요" + srcHint);
       updateMakeup();
+      rotateTrackForNewQuestion();
     }
 
     function keyOf(opts, v) {
@@ -2975,6 +3945,7 @@
       updateABBtn();
       renderDbAnswers();
       setDbFeedback("neutral", "새 문제 — A(기준)와 B를 오가며 레벨 차이를 골라보세요.");
+      rotateTrackForNewQuestion();
     }
 
     function renderDbAnswers() {
@@ -3083,6 +4054,7 @@
       renderPanBar();
       updatePanLive();
       setPanFeedback("neutral", "새 문제 — A(센터)와 B를 오가며 좌우 위치를 골라보세요.");
+      rotateTrackForNewQuestion();
     }
 
     function renderPanLabels() {
@@ -3281,6 +4253,7 @@
       renderFxBar("rev");
       updateRevLive();
       setRevFeedback("neutral", "새 문제 — " + REVERB_TYPE_LABEL[type] + ". A(드라이)와 B(리버브)를 오가며 들어보세요.");
+      rotateTrackForNewQuestion();
     }
 
     function renderRevAnswers() {
@@ -3417,6 +4390,7 @@
       renderFxBar("dl");
       updateDlLive();
       setDlFeedback("neutral", "새 문제 — " + DELAY_TYPE_LABEL[type] + ". A(드라이)와 B(딜레이)를 오가며 들어보세요.");
+      rotateTrackForNewQuestion();
     }
 
     function renderDlAnswers() {
@@ -3588,7 +4562,10 @@
     async function ensureFxSource() {
       if (S.sourceId === "pink") await changeSource("loop");
       if (S.sourceId === "loop") {
-        setSourceNote("리버브·딜레이 훈련은 임팩트가 잘 드는 ‘무료 내장 트랙’을 쓰고 있어요 — 아래 음원 선택에서 언제든 핑크 노이즈·내 음원으로 바꿀 수 있습니다.", false);
+        const def = trackById[S.currentTrackId];
+        const now = def ? ("지금은 #" + def.no + " " + def.name + "으로 듣고 있어요.") : "";
+        setSourceNote("리버브·딜레이 훈련은 임팩트가 잘 드는 ‘무료 내장 트랙’을 쓰고 있어요 — " + now +
+          " 아래 음원 선택에서 언제든 핑크 노이즈·내 음원으로 바꿀 수 있습니다.", false);
       }
     }
 
@@ -3938,7 +4915,105 @@
       applyFx();
       updateABBtn();
       updateMeter();
+      updateTrackUI();
       updateSourceNote();
+    }
+
+    function buildTrackOptions() {
+      const sel = $("trackSelect");
+      if (!sel) return;
+      sel.innerHTML = "";
+      const o = document.createElement("option");
+      o.value = "random";
+      o.textContent = "🎲 랜덤 (문제마다 자동 변경)";
+      sel.appendChild(o);
+      BUILTIN_TRACKS.forEach(function (t) {
+        const op = document.createElement("option");
+        op.value = t.id;
+        op.textContent = "#" + t.no + " " + t.name;
+        sel.appendChild(op);
+      });
+      if (S.trackSel !== "random" && !trackById[S.trackSel]) S.trackSel = "random";
+      sel.value = S.trackSel;
+      sel.addEventListener("change", function (e) { changeTrack(e.target.value); });
+    }
+
+    function saveTrackSel(v) {
+      try { localStorage.setItem(TRACK_STORE_KEY, v); } catch (_) {}
+    }
+
+    function updateTrackNow(override) {
+      const el = $("trackNow");
+      if (!el) return;
+      el.classList.remove("busy");
+      if (S.sourceId !== "loop") { el.textContent = "—"; return; }
+      const rand = S.trackSel === "random";
+      const tag = rand ? '<span class="rand-tag">🎲</span> ' : "";
+      if (override) {
+        el.classList.add("busy");
+        el.innerHTML = tag + override;
+        return;
+      }
+      const def = trackById[S.currentTrackId];
+      if (!def) {
+        el.classList.add("busy");
+        el.innerHTML = tag + (rand ? "다음 문제에서 자동 선택" : "—");
+        return;
+      }
+      el.innerHTML = tag + "#" + def.no + " " + def.short + (rand ? " · 랜덤" : "");
+    }
+
+    function updateTrackUI() {
+      const row = $("trackRow");
+      if (!row) return;
+      const show = (S.sourceId === "loop" && S.mode !== "pitch");
+      row.style.display = show ? "" : "none";
+      const sel = $("trackSelect");
+      if (sel && sel.value !== S.trackSel) sel.value = S.trackSel;
+      updateTrackNow();
+    }
+
+    function changeTrack(v) {
+      const next = (v === "random" || trackById[v]) ? v : "random";
+      S.trackSel = next;
+      saveTrackSel(next);
+      const id = (next === "random") ? pickTrackIdExcept(S.currentTrackId) : next;
+      S.currentTrackId = id;
+      updateTrackUI();
+      updateTrackNow("준비 중…");
+      updateSourceNote();
+      ensureTrackBuffer(id).then(function () {
+        if (S.currentTrackId !== id) return;
+        updateTrackNow();
+        if (S.isPlaying && S.sourceId === "loop") refreshTrackPlayback();
+      }).catch(function () {
+        if (S.currentTrackId !== id) return;
+        updateTrackNow("생성 실패 — 다시 선택");
+        setSourceNote("내장 트랙을 만들지 못했습니다. 다른 트랙을 골라 주세요.", true);
+      });
+    }
+
+    let trackRotateSeq = 0;
+    /* 🎲 랜덤 모드: 새 문제(또는 재생 시작)마다 트랙을 새로 뽑는다 */
+    function rotateTrackForNewQuestion() {
+      if (S.sourceId !== "loop" || S.trackSel !== "random") return;
+      const seq = ++trackRotateSeq;
+      const id = pickTrackIdExcept(S.currentTrackId);
+      S.currentTrackId = id;
+      if (trackBuffers[id]) {
+        updateTrackNow();
+        if (S.isPlaying) refreshTrackPlayback();
+        return;
+      }
+      updateTrackNow("준비 중…");
+      ensureTrackBuffer(id).then(function () {
+        if (seq !== trackRotateSeq || S.currentTrackId !== id || S.sourceId !== "loop") return;
+        updateTrackNow();
+        if (S.isPlaying) refreshTrackPlayback();
+      }).catch(function () {
+        if (seq !== trackRotateSeq) return;
+        updateTrackNow("생성 실패 — 다시 시도");
+      });
     }
 
     function updateSourceNote() {
@@ -3947,7 +5022,14 @@
       if (S.sourceId === "pink") {
         el.textContent = "핑크 노이즈 · 4초 루프 (Paul Kellet 필터) — 모든 대역이 고르게 담긴 기준음";
       } else if (S.sourceId === "loop") {
-        el.textContent = "무료 내장 트랙 · 120BPM 4마디(8초) 루프 — 펀치감 있는 킥·스네어·하이햇 + 베이스 + 일렉피아노";
+        const def = trackById[S.currentTrackId];
+        const rand = S.trackSel === "random";
+        if (def) {
+          el.textContent = "무료 내장 트랙 #" + def.no + " " + def.name + " — " + def.desc +
+            (rand ? " · 🎲 문제마다 자동 변경" : "");
+        } else {
+          el.textContent = "무료 내장 트랙 10종 — 아래에서 트랙을 고르거나 랜덤으로 들을 수 있습니다.";
+        }
       } else if (S.sourceId === "file") {
         el.textContent = "내 음원 · " + (fileName || "파일") + " · 루프 재생";
       }
@@ -3968,21 +5050,30 @@
       $("fileField").style.display = "none";
       S.sourceId = id;
       $("sourceMode").value = id;
+      updateTrackUI();
       updateSourceNote();
 
-      if (id === "loop" && !loopBuffer) {
-        setSourceNote("무료 내장 트랙을 준비하는 중… (잠시만요)", false);
-        try {
-          await ensureLoopBuffer();
-        } catch (e) {
-          S.sourceId = "pink";
-          $("sourceMode").value = "pink";
-          updateSourceNote();
-          setSourceNote("내장 트랙 생성 실패 — 핑크 노이즈를 사용합니다.", true);
-          if (S.isPlaying) startPlayback();
-          return;
+      if (id === "loop") {
+        if (!S.currentTrackId || (S.trackSel !== "random" && S.currentTrackId !== S.trackSel)) {
+          S.currentTrackId = (S.trackSel === "random") ? pickTrackIdExcept(null) : S.trackSel;
         }
-        updateSourceNote();
+        if (!trackBuffers[S.currentTrackId]) {
+          setSourceNote("무료 내장 트랙을 준비하는 중… (잠시만요)", false);
+          updateTrackNow("준비 중…");
+          try {
+            await ensureTrackBuffer(S.currentTrackId);
+          } catch (e) {
+            S.sourceId = "pink";
+            $("sourceMode").value = "pink";
+            updateTrackUI();
+            updateSourceNote();
+            setSourceNote("내장 트랙 생성 실패 — 핑크 노이즈를 사용합니다.", true);
+            if (S.isPlaying) startPlayback();
+            return;
+          }
+          updateTrackNow();
+          updateSourceNote();
+        }
       }
       if (S.isPlaying) startPlayback();
     }
@@ -4001,6 +5092,7 @@
         S.sourceId = "file";
         $("sourceMode").value = "file";
         $("fileField").style.display = "";
+        updateTrackUI();
         updateSourceNote();
         await startPlayback();
       } catch (e) {
@@ -4216,6 +5308,12 @@
     renderDlStats();
     newEqQuestion();
     updateABBtn();
+    try {
+      const savedTrackSel = localStorage.getItem(TRACK_STORE_KEY);
+      if (savedTrackSel) S.trackSel = savedTrackSel;
+    } catch (e) {}
+    buildTrackOptions();
+    updateTrackUI();
     updateSourceNote();
     try {
       const savedNick = localStorage.getItem(CH_NAME_KEY);
@@ -4265,8 +5363,168 @@
         tick();
       });
     }
+    /* ══════════════════════════════════════════════
+       검증용: 트랙별 RMS·대역 분포·무게중심 분석 (화면에 표시 없음)
+    ══════════════════════════════════════════════ */
+    function fftRadix2(re, im) {
+      const n = re.length;
+      for (let i = 1, j = 0; i < n; i++) {
+        let bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+          let tr = re[i]; re[i] = re[j]; re[j] = tr;
+          let ti = im[i]; im[i] = im[j]; im[j] = ti;
+        }
+      }
+      for (let len = 2; len <= n; len <<= 1) {
+        const ang = -2 * Math.PI / len;
+        const wr = Math.cos(ang), wi = Math.sin(ang);
+        for (let i = 0; i < n; i += len) {
+          let cr = 1, ci = 0;
+          for (let j = 0; j < len / 2; j++) {
+            const ur = re[i + j], ui = im[i + j];
+            const vr = re[i + j + len / 2] * cr - im[i + j + len / 2] * ci;
+            const vi = re[i + j + len / 2] * ci + im[i + j + len / 2] * cr;
+            re[i + j] = ur + vr; im[i + j] = ui + vi;
+            re[i + j + len / 2] = ur - vr; im[i + j + len / 2] = ui - vi;
+            const ncr = cr * wr - ci * wi;
+            ci = cr * wi + ci * wr; cr = ncr;
+          }
+        }
+      }
+    }
+
+    const ANALYZE_BANDS = [["sub", 20, 120], ["low", 120, 300], ["lowmid", 300, 800], ["mid", 800, 2000], ["presence", 2000, 5000], ["air", 5000, 12000], ["top", 12000, 20000]];
+
+    function specBands(spec, binHz) {
+      const sums = {}, out = {};
+      let total = 0, num = 0, den = 0;
+      ANALYZE_BANDS.forEach(function (b) { sums[b[0]] = 0; });
+      for (let k = 1; k < spec.length; k++) {
+        const f = k * binHz;
+        const p = spec[k] * spec[k];
+        total += p; num += f * p; den += p;
+        for (let i = 0; i < ANALYZE_BANDS.length; i++) {
+          const b = ANALYZE_BANDS[i];
+          if (f >= b[1] && f < b[2]) { sums[b[0]] += p; break; }
+        }
+      }
+      ANALYZE_BANDS.forEach(function (b) {
+        out[b[0]] = +(10 * Math.log10((sums[b[0]] + 1e-13) / (total + 1e-13))).toFixed(1);
+      });
+      return { bandsDb: out, centroidHz: Math.round(den ? num / den : 0) };
+    }
+
+    function measureBuffer(buf) {
+      const n = 2048;
+      if (buf.length < n) return { duration: +buf.duration.toFixed(2) };
+      const frames = Math.min(32, Math.max(1, Math.floor(buf.length / n)));
+      const hop = Math.max(1, Math.floor((buf.length - n) / frames));
+      const c0 = buf.getChannelData(0);
+      const c1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : c0;
+      const spec = new Float64Array(n / 2);
+      let used = 0;
+      for (let f = 0; f < frames; f++) {
+        const start = f * hop;
+        const re = new Float64Array(n), im = new Float64Array(n);
+        for (let i = 0; i < n; i++) {
+          const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1));
+          re[i] = ((c0[start + i] + c1[start + i]) * 0.5) * w;
+        }
+        fftRadix2(re, im);
+        for (let k = 0; k < n / 2; k++) spec[k] += Math.hypot(re[k], im[k]);
+        used++;
+      }
+      for (let k = 0; k < n / 2; k++) spec[k] /= Math.max(1, used);
+      const res = specBands(spec, buf.sampleRate / n);
+      let sum = 0, cnt = 0, peak = 0;
+      for (let c = 0; c < buf.numberOfChannels; c++) {
+        const d = buf.getChannelData(c);
+        for (let i = 0; i < d.length; i++) {
+          sum += d[i] * d[i]; cnt++;
+          const a = Math.abs(d[i]);
+          if (a > peak) peak = a;
+        }
+      }
+      const rms = Math.sqrt(sum / Math.max(1, cnt));
+      res.duration = +buf.duration.toFixed(2);
+      res.rmsDb = +(20 * Math.log10(rms + 1e-12)).toFixed(1);
+      res.peakDb = +(20 * Math.log10(peak + 1e-12)).toFixed(1);
+      res.crestDb = +(res.peakDb - res.rmsDb).toFixed(1);
+      return res;
+    }
+
+    function liveBands(ms) {
+      return new Promise(function (resolve) {
+        if (!outProbe || !ctx) { resolve(null); return; }
+        const fd = new Float32Array(outProbe.frequencyBinCount);
+        const binHz = ctx.sampleRate / outProbe.fftSize;
+        const sums = {};
+        ANALYZE_BANDS.forEach(function (b) { sums[b[0]] = 0; });
+        const dur = Math.max(300, ms || 1200);
+        const t0 = performance.now();
+        let frames = 0, rmsSum = 0, num = 0, den = 0;
+        const tick = function () {
+          outProbe.getFloatFrequencyData(fd);
+          rmsSum += probeRms();
+          for (let k = 1; k < fd.length; k++) {
+            const f = k * binHz;
+            const p = Math.pow(10, fd[k] / 10);
+            let hit = "top";
+            for (let i = 0; i < ANALYZE_BANDS.length; i++) {
+              const b = ANALYZE_BANDS[i];
+              if (f >= b[1] && f < b[2]) { hit = b[0]; break; }
+            }
+            sums[hit] += p; num += f * p; den += p;
+          }
+          frames++;
+          if (performance.now() - t0 >= dur) {
+            let total = 0;
+            ANALYZE_BANDS.forEach(function (b) { total += sums[b[0]]; });
+            const out = {};
+            ANALYZE_BANDS.forEach(function (b) {
+              out[b[0]] = +(10 * Math.log10((sums[b[0]] + 1e-13) / (total + 1e-13))).toFixed(1);
+            });
+            resolve({
+              rmsDb: +(20 * Math.log10(rmsSum / Math.max(1, frames) + 1e-12)).toFixed(1),
+              bandsDb: out,
+              centroidHz: Math.round(den ? num / den : 0),
+              frames: frames
+            });
+          } else {
+            setTimeout(tick, 60);
+          }
+        };
+        tick();
+      });
+    }
+
     window.__trainerProbe = {
       outRms: probeRms,
+      tracks: function () {
+        return BUILTIN_TRACKS.map(function (t) {
+          return { id: t.id, no: t.no, name: t.name, bpm: t.bpm, desc: t.desc };
+        });
+      },
+      trackState: function () {
+        return { source: S.sourceId, sel: S.trackSel, current: S.currentTrackId, playing: S.isPlaying, cached: Object.keys(trackBuffers) };
+      },
+      selectTrack: function (v) { changeTrack(v); return S.trackSel; },
+      selectSource: function (id) { return changeSource(id).then(function () { return S.sourceId; }); },
+      play: function () { return startPlayback().then(function () { return S.isPlaying; }); },
+      stop: function () { stopPlayback(); return S.isPlaying; },
+      next: function () { $("btnNext").click(); return true; },
+      setMode: function (m) { setMode(m); return S.mode; },
+      analyze: function (id) {
+        return ensureTrackBuffer(id).then(function (buf) {
+          const m = measureBuffer(buf);
+          m.id = id;
+          m.no = trackById[id] ? trackById[id].no : null;
+          return m;
+        });
+      },
+      live: function (ms) { return liveBands(ms); },
       outDb: function () { return 20 * Math.log10(probeRms() + 1e-12); },
       lr: probeLr,
       fx: function () {
