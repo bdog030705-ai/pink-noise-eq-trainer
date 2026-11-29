@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f1115" />
-  <title>🎧 사운드 귀 훈련 · EQ · 컴프 · 절대음감 · 데시벨 · 패닝</title>
+  <title>🎧 사운드 귀 훈련 · EQ · 컴프 · 절대음감 · 데시벨 · 패닝 · 리버브 · 딜레이</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -25,6 +25,10 @@
       --db-glow: rgba(69, 216, 255, 0.28);
       --pan-on: #f472b6;
       --pan-glow: rgba(244, 114, 182, 0.28);
+      --rev-on: #34d399;
+      --rev-glow: rgba(52, 211, 153, 0.28);
+      --dl-on: #f59e0b;
+      --dl-glow: rgba(245, 158, 11, 0.26);
       --good: #2ecc71;
       --bad: #ff5c6c;
     }
@@ -87,12 +91,12 @@
 
     .tabs {
       display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 6px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
     }
-    /* 6개 탭 — 좁은 모바일 폭에서는 3열 × 2행으로 깔끔하게 */
+    /* 8개 탭 — 데스크톱·모바일 모두 4열 × 2행 */
     @media (max-width: 560px) {
-      .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
     }
     .tab {
       padding: 11px 5px;
@@ -126,6 +130,8 @@
     #tabPitch.active { border-color: rgba(178, 132, 255, 0.65); box-shadow: 0 4px 16px var(--pitch-glow); }
     #tabDb.active { border-color: rgba(69, 216, 255, 0.6); box-shadow: 0 4px 16px var(--db-glow); }
     #tabPan.active { border-color: rgba(244, 114, 182, 0.6); box-shadow: 0 4px 16px var(--pan-glow); }
+    #tabReverb.active { border-color: rgba(52, 211, 153, 0.65); box-shadow: 0 4px 16px var(--rev-glow); }
+    #tabDelay.active { border-color: rgba(245, 158, 11, 0.65); box-shadow: 0 4px 16px var(--dl-glow); }
     .tab.locked { opacity: 0.4; pointer-events: none; }
 
     /* ── 절대음감 · 피아노 건반 ── */
@@ -203,12 +209,12 @@
     }
     @media (max-width: 480px) {
       .tab {
-        padding: 9px 2px;
-        font-size: 0.7rem;
+        padding: 8px 2px;
+        font-size: 0.64rem;
         gap: 1px;
         word-break: keep-all;
       }
-      .tab .tab-sub { font-size: 0.56rem; letter-spacing: 0.03em; }
+      .tab .tab-sub { font-size: 0.5rem; letter-spacing: 0.02em; }
     }
 
     /* ── 데시벨(dB) 모드 ── */
@@ -375,6 +381,18 @@
       color: #3c0b24;
       border-color: var(--pan-on);
       box-shadow: 0 4px 14px var(--pan-glow);
+    }
+    .btn-ab.rev-active {
+      background: var(--rev-on);
+      color: #04241a;
+      border-color: var(--rev-on);
+      box-shadow: 0 4px 14px var(--rev-glow);
+    }
+    .btn-ab.dl-active {
+      background: var(--dl-on);
+      color: #2b1a02;
+      border-color: var(--dl-on);
+      box-shadow: 0 4px 14px var(--dl-glow);
     }
 
     .btn-next {
@@ -672,6 +690,78 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* ── 리버브(REVERB) · 딜레이(DELAY) 모드 ── */
+    .fx-note {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    #panelReverb .fx-note b { color: var(--rev-on); font-weight: 700; }
+    #panelDelay .fx-note b { color: var(--dl-on); font-weight: 700; }
+    .fx-bar { margin-bottom: 14px; }
+    .fx-bar-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .fx-bar-head b { color: var(--text); font-weight: 600; }
+    .fx-bar-head b.ok { color: var(--good); }
+    .fx-bar-head b.bad { color: var(--bad); }
+    .fx-track {
+      position: relative;
+      height: 14px;
+      border-radius: 7px;
+      background: linear-gradient(90deg, #1d232e 0%, #333d4e 100%);
+      border: 1px solid var(--border);
+    }
+    .fx-mark {
+      position: absolute;
+      top: 50%;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(0.6);
+      opacity: 0;
+      transition: left 0.28s ease, opacity 0.2s ease, transform 0.2s ease;
+    }
+    .fx-mark.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .fx-mark.correct {
+      background: var(--good);
+      box-shadow: 0 0 0 2px #0f1115, 0 0 12px rgba(46, 204, 113, 0.65);
+    }
+    .fx-mark.picked {
+      width: 10px;
+      height: 10px;
+      background: var(--bad);
+      box-shadow: 0 0 0 2px #0f1115, 0 0 10px rgba(255, 92, 108, 0.6);
+    }
+    .fx-labels {
+      display: flex;
+      margin-top: 6px;
+      font-size: 0.62rem;
+      color: #5b6577;
+      font-variant-numeric: tabular-nums;
+    }
+    .fx-labels span { flex: 1; text-align: center; }
+    .fx-labels span.on { font-weight: 800; }
+    #panelReverb .fx-labels span.on { color: var(--rev-on); }
+    #panelDelay .fx-labels span.on { color: var(--dl-on); }
+    .fx-live {
+      margin-top: 12px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
     /* ── 챌린지 · 랭킹 ── */
     .ch-banner {
       position: sticky;
@@ -803,8 +893,8 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>🎧 사운드 귀 훈련 <span class="h1-sub">EQ · 컴프 · 절대음감 · dB · 패닝</span></h1>
-        <div class="sub">핑크 노이즈 · 내장 트랙 · 내 음원으로 듣고 맞히기 · 피아노로 음 찾기 · 레벨 차이 맞히기 · 좌우 위치 맞히기</div>
+        <h1>🎧 사운드 귀 훈련 <span class="h1-sub">EQ · 컴프 · 절대음감 · dB · 패닝 · 리버브 · 딜레이</span></h1>
+        <div class="sub">핑크 노이즈 · 내장 트랙 · 내 음원으로 듣고 맞히기 · 피아노로 음 찾기 · 레벨 차이 맞히기 · 좌우 위치 맞히기 · 잔향·에코 맞히기</div>
       </div>
       <span class="badge">이어폰/헤드폰 권장</span>
     </header>
@@ -815,6 +905,8 @@
       <button class="tab" id="tabPitch" data-mode="pitch">🎹 절대음감<span class="tab-sub">PITCH</span></button>
       <button class="tab" id="tabDb" data-mode="db">🔊 데시벨 (dB)<span class="tab-sub">LEVEL</span></button>
       <button class="tab" id="tabPan" data-mode="pan">↔️ 패닝 (PAN)<span class="tab-sub">STEREO</span></button>
+      <button class="tab" id="tabReverb" data-mode="reverb">🌊 리버브 (REVERB)<span class="tab-sub">SPACE</span></button>
+      <button class="tab" id="tabDelay" data-mode="delay">⏱️ 딜레이 (DELAY)<span class="tab-sub">ECHO</span></button>
       <button class="tab" id="tabChallenge" data-mode="challenge">🏆 10문제 챌린지<span class="tab-sub">RANKING</span></button>
     </nav>
 
@@ -1162,13 +1254,135 @@
       </section>
     </section>
 
+    <!-- ══════════ 리버브 (REVERB) ══════════ -->
+    <section id="panelReverb" class="panel-hidden">
+      <section class="stats">
+        <div class="stat-box">
+          <div class="stat-label">정답률</div>
+          <div class="stat-val" id="revAcc">0%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">연속 정답</div>
+          <div class="stat-val" id="revStreak">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">푼 문제</div>
+          <div class="stat-val" id="revTotal">0</div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <label class="field">문제 유형
+          <select id="revType">
+            <option value="mixed">혼합 (모든 유형)</option>
+            <option value="decay">Decay 시간 (0.4s Room / 1.2s Studio / 2.5s Hall / 4.5s Cathedral)</option>
+            <option value="predelay">Pre-delay (0ms / 35ms / 90ms)</option>
+            <option value="mix">Wet/Dry (15% / 35% / 65%)</option>
+          </select>
+        </label>
+        <div class="fx-note">
+          <b>A</b>는 드라이(원음), <b>B</b>는 리버브를 건 소리입니다. A/B를 오가며 잔향의 <b>길이</b>·<b>시작 위치</b>·<b>양</b>을 들어보세요.
+          잔향은 Web Audio로 직접 만든 스테레오 임펄스(초기 반사 + 지수 감쇠 + 고역 댐핑)라 외부 파일 없이도 공간감이 납니다.
+          <b>이어폰/헤드폰</b>으로 들어야 잔향의 좌우 퍼짐까지 정확히 들립니다.
+        </div>
+      </section>
+
+      <div class="feedback neutral" id="revFeedback" style="margin-top:12px">
+        <span id="revFeedbackText">재생을 누르고 A/B를 오가며 잔향을 들어보세요.</span>
+      </div>
+
+      <section class="card" style="margin-top:12px">
+        <div class="fx-bar" id="revBar">
+          <div class="fx-bar-head">
+            <span id="revBarTitle">잔향 비교</span>
+            <b id="revBarRead">정답을 고르면 표시됩니다</b>
+          </div>
+          <div class="fx-track" id="revTrack">
+            <div class="fx-mark correct" id="revMarkCorrect"></div>
+            <div class="fx-mark picked" id="revMarkPicked"></div>
+          </div>
+          <div class="fx-labels" id="revLabels"></div>
+        </div>
+        <div class="answer-grid" id="revAnswers"></div>
+        <div class="fx-live" id="revLive">듣기: A · 드라이(원음)</div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <div class="history-header">
+          <span>유형별 정답률 기록</span>
+          <button class="btn-reset" id="btnRevReset">기록 초기화</button>
+        </div>
+        <div class="weak-list" id="revWeakList"></div>
+      </section>
+    </section>
+
+    <!-- ══════════ 딜레이 (DELAY) ══════════ -->
+    <section id="panelDelay" class="panel-hidden">
+      <section class="stats">
+        <div class="stat-box">
+          <div class="stat-label">정답률</div>
+          <div class="stat-val" id="dlAcc">0%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">연속 정답</div>
+          <div class="stat-val" id="dlStreak">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">푼 문제</div>
+          <div class="stat-val" id="dlTotal">0</div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <label class="field">문제 유형
+          <select id="dlType">
+            <option value="mixed">혼합 (모든 유형)</option>
+            <option value="time">Delay Time (60ms Slap / 125ms 1/16 / 250ms 1/8 / 500ms 1/4)</option>
+            <option value="feedback">Feedback (15% 짧게 / 45% 중간 / 75% 길게)</option>
+          </select>
+        </label>
+        <div class="fx-note">
+          <b>A</b>는 드라이(원음), <b>B</b>는 딜레이를 건 소리입니다. A/B를 오가며 반복 간격과 되돌아오는 횟수를 들어보세요.
+          피드백 루프에는 가벼운 로우패스(3.2 kHz)가 걸려 반복될수록 어두워집니다. 간격은 120 BPM 기준 <b>1/16(125ms) · 1/8(250ms) · 1/4(500ms)</b>입니다.
+        </div>
+      </section>
+
+      <div class="feedback neutral" id="dlFeedback" style="margin-top:12px">
+        <span id="dlFeedbackText">재생을 누르고 A/B를 오가며 반복(에코)을 들어보세요.</span>
+      </div>
+
+      <section class="card" style="margin-top:12px">
+        <div class="fx-bar" id="dlBar">
+          <div class="fx-bar-head">
+            <span id="dlBarTitle">에코 비교</span>
+            <b id="dlBarRead">정답을 고르면 표시됩니다</b>
+          </div>
+          <div class="fx-track" id="dlTrack">
+            <div class="fx-mark correct" id="dlMarkCorrect"></div>
+            <div class="fx-mark picked" id="dlMarkPicked"></div>
+          </div>
+          <div class="fx-labels" id="dlLabels"></div>
+        </div>
+        <div class="answer-grid" id="dlAnswers"></div>
+        <div class="fx-live" id="dlLive">듣기: A · 드라이(원음)</div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <div class="history-header">
+          <span>유형별 정답률 기록</span>
+          <button class="btn-reset" id="btnDlReset">기록 초기화</button>
+        </div>
+        <div class="weak-list" id="dlWeakList"></div>
+      </section>
+    </section>
+
     <!-- ══════════ 챌린지 · 랭킹 ══════════ -->
     <section id="panelChallenge" class="panel-hidden">
       <section class="card">
         <div class="ch-title">🏆 10문제 챌린지</div>
-        <div class="ch-desc">
+          <div class="ch-desc">
           닉네임을 넣고 모드를 고른 뒤 시작하세요. 10문제를 연속으로 풀면 점수(정답 수 · 정답률 · 최고 연속 정답)가
-          구글 시트 랭킹판에 자동 등록되고, 아래 실시간 TOP 10 에 바로 올라갑니다. (절대음감·데시벨·패닝은 지금 설정된 난이도로 출제)
+          구글 시트 랭킹판에 자동 등록되고, 아래 실시간 TOP 10 에 바로 올라갑니다. (절대음감·데시벨·패닝·리버브·딜레이도 지금 설정된 난이도로 출제)
         </div>
         <div class="controls-row two">
           <label class="field">닉네임
@@ -1181,6 +1395,8 @@
               <option value="pitch">🎹 절대음감 (PITCH)</option>
               <option value="db">🔊 데시벨 (dB)</option>
               <option value="pan">↔️ 패닝 (PAN)</option>
+              <option value="reverb">🌊 리버브 (REVERB)</option>
+              <option value="delay">⏱️ 딜레이 (DELAY)</option>
             </select>
           </label>
         </div>
@@ -1199,6 +1415,8 @@
               <option value="pitch">절대음감</option>
               <option value="db">데시벨</option>
               <option value="pan">패닝</option>
+              <option value="reverb">리버브</option>
+              <option value="delay">딜레이</option>
             </select>
             <button class="btn-reset" id="chRefresh">새로고침</button>
           </div>
@@ -1236,6 +1454,8 @@
     const PITCH_STORAGE = "pitch_trainer_stats_v1";
     const DB_STORAGE = "db_trainer_stats_v1";
     const PAN_STORAGE = "pan_trainer_stats_v1";
+    const REVERB_STORAGE = "reverb_trainer_stats_v1";
+    const DELAY_STORAGE = "delay_trainer_stats_v1";
 
     /* ── 데시벨(dB) 레벨 차이 훈련 ── */
     const DB_HEADROOM_DB = -7;   // A(기준)에 두는 헤드룸 — -6~+6 dB가 리미터에 걸리지 않는다
@@ -1244,8 +1464,8 @@
       mid: [-6, -3, -1, 1, 3, 6],
       adv: [-3, -1, -0.5, 0.5, 1, 3]
     };
-    const MODE_LABELS = { eq: "주파수", comp: "컴프레서", pitch: "절대음감", db: "데시벨", pan: "패닝" };
-    const MODE_LABELS_FULL = { eq: "주파수(EQ)", comp: "컴프레서(COMP)", pitch: "절대음감(PITCH)", db: "데시벨(dB)", pan: "패닝(PAN)" };
+    const MODE_LABELS = { eq: "주파수", comp: "컴프레서", pitch: "절대음감", db: "데시벨", pan: "패닝", reverb: "리버브", delay: "딜레이" };
+    const MODE_LABELS_FULL = { eq: "주파수(EQ)", comp: "컴프레서(COMP)", pitch: "절대음감(PITCH)", db: "데시벨(dB)", pan: "패닝(PAN)", reverb: "리버브(REVERB)", delay: "딜레이(DELAY)" };
 
     /* ── 패닝(PAN) 스테레오 위치 훈련 ──
        pan 값: -1(맨 왼쪽 L100) ~ 0(센터 C) ~ +1(맨 오른쪽 R100) */
@@ -1269,6 +1489,46 @@
       const pct = ((Math.max(-1, Math.min(1, p)) + 1) / 2) * 100;
       return Math.max(2.2, Math.min(97.8, pct));
     }
+
+    /* ── 리버브(REVERB) 공간감 훈련 ──
+       A = 드라이(원음) · B = 리버브 적용 (ConvolverNode + 로컬 생성 스테레오 IR) */
+    const REVERB_DECAYS = [
+      { key: "0.4", v: 0.4, label: "Room · 0.4s", short: "Room 0.4s" },
+      { key: "1.2", v: 1.2, label: "Studio · 1.2s", short: "Studio 1.2s" },
+      { key: "2.5", v: 2.5, label: "Hall · 2.5s", short: "Hall 2.5s" },
+      { key: "4.5", v: 4.5, label: "Cathedral · 4.5s", short: "Cath 4.5s" }
+    ];
+    const REVERB_PREDELAYS = [
+      { key: "0", v: 0, label: "0 ms (바로 붙음)", short: "0 ms" },
+      { key: "35", v: 0.035, label: "35 ms (살짝 띄움)", short: "35 ms" },
+      { key: "90", v: 0.09, label: "90 ms (많이 띄움)", short: "90 ms" }
+    ];
+    const REVERB_MIXES = [
+      { key: "15", v: 0.15, label: "15% · 잔향 살짝", short: "15%" },
+      { key: "35", v: 0.35, label: "35% · 중간", short: "35%" },
+      { key: "65", v: 0.65, label: "65% · 잔향 많게", short: "65%" }
+    ];
+    const REVERB_TYPE_LABEL = { decay: "Decay 시간", predelay: "Pre-delay", mix: "Wet/Dry" };
+    const REVERB_TYPE_ORDER = ["decay", "predelay", "mix"];
+    const FX_DEFAULT_MIX = 0.35;   // Decay·Pre-delay 문제에서 고정하는 Wet/Dry 비율
+
+    /* ── 딜레이(DELAY) 에코 훈련 ──
+       A = 드라이(원음) · B = 딜레이 적용 (DelayNode + 로우패스 피드백 루프) */
+    const DELAY_TIMES = [
+      { key: "60", v: 0.06, label: "60 ms · Slap", short: "60 ms" },
+      { key: "125", v: 0.125, label: "125 ms · 1/16", short: "125 ms" },
+      { key: "250", v: 0.25, label: "250 ms · 1/8", short: "250 ms" },
+      { key: "500", v: 0.5, label: "500 ms · 1/4", short: "500 ms" }
+    ];
+    const DELAY_FEEDBACKS = [
+      { key: "15", v: 0.15, label: "15% · 짧게 (1~2회)", short: "15%" },
+      { key: "45", v: 0.45, label: "45% · 중간 (3~4회)", short: "45%" },
+      { key: "75", v: 0.75, label: "75% · 길게 (6회 이상)", short: "75%" }
+    ];
+    const DELAY_TYPE_LABEL = { time: "Delay Time", feedback: "Feedback" };
+    const DELAY_TYPE_ORDER = ["time", "feedback"];
+    const DELAY_DEFAULT_TIME = 0.25;      // Feedback 문제에서 고정하는 간격(1/8)
+    const DELAY_DEFAULT_FEEDBACK = 0.45;  // Time 문제에서 고정하는 피드백
 
     /* ── 절대음감 피아노 ── */
     const A4_HZ = 440;
@@ -1337,6 +1597,16 @@
     let limiter = null;
     let dbGain = null;      // 데시벨 모드 레벨 게인(헤드룸 + ±dB)
     let panNode = null;     // 스테레오 패너 (패닝 모드)
+    let fxIn = null;        // 리버브·딜레이 전용 분기 입력 (eqNode 뒤)
+    let fxOut = null;       // FX 버스 합산 → dbGain (FX 모드가 아니면 0)
+    let fxDry = null;       // FX 안에서의 드라이(1 − mix)
+    let revConvolver = null;
+    let revWet = null;
+    let revIrKey = "";
+    let dlNode = null;
+    let dlFb = null;
+    let dlLp = null;
+    let dlWet = null;
     let outProbe = null;    // 최종 출력 RMS 측정(검증·디버그용)
     let outSplitter = null; // 최종 출력 좌/우 분리(검증·디버그용)
     let analyserL = null;
@@ -1380,6 +1650,20 @@
     let panAnswered = false;
     let panPicked = null;    // 사용자가 고른 pan 값
     let panStats = loadJSON(PAN_STORAGE, { total: 0, correct: 0, streak: 0, byPan: {} });
+
+    // REVERB 상태
+    let revQ = null;         // { type, decay, predelay, mix, opts, answerKey }
+    let revSide = "A";       // 'A' 드라이 | 'B' 리버브
+    let revAnswered = false;
+    let revPicked = null;    // 사용자가 고른 답 key
+    let revStats = loadJSON(REVERB_STORAGE, { total: 0, correct: 0, streak: 0, byType: {} });
+
+    // DELAY 상태
+    let dlQ = null;          // { type, time, feedback, mix, opts, answerKey }
+    let dlSide = "A";        // 'A' 드라이 | 'B' 딜레이
+    let dlAnswered = false;
+    let dlPicked = null;
+    let dlStats = loadJSON(DELAY_STORAGE, { total: 0, correct: 0, streak: 0, byType: {} });
 
     // meter
     let rafId = null;
@@ -1474,6 +1758,24 @@
         panNode = null;
       }
 
+      /* 리버브·딜레이 전용 Wet/Dry 분기
+         eqNode → fxIn ─┬→ fxDry ─────────────┐
+                        ├→ convolver → revWet ┴→ fxOut → dbGain
+                        └→ delay ↺ 피드백 → dlWet ┴
+         FX 모드(reverb·delay)가 아니면 fxOut = 0으로 완전히 뮤트되어 기존 경로와 독립 */
+      fxIn = ctx.createGain(); fxIn.gain.value = 1;
+      fxOut = ctx.createGain(); fxOut.gain.value = 0;
+      fxDry = ctx.createGain(); fxDry.gain.value = 1;
+
+      revConvolver = ctx.createConvolver();
+      revConvolver.normalize = false;
+      revWet = ctx.createGain(); revWet.gain.value = 0;
+
+      dlNode = ctx.createDelay(2.0); dlNode.delayTime.value = DELAY_DEFAULT_TIME;
+      dlFb = ctx.createGain(); dlFb.gain.value = DELAY_DEFAULT_FEEDBACK;
+      dlLp = ctx.createBiquadFilter(); dlLp.type = "lowpass"; dlLp.frequency.value = 3200; dlLp.Q.value = 0.4;
+      dlWet = ctx.createGain(); dlWet.gain.value = 0;
+
       masterGain = ctx.createGain(); masterGain.gain.value = getMasterLevel();
 
       pianoBus = ctx.createGain(); pianoBus.gain.value = 1;
@@ -1508,6 +1810,20 @@
 
       eqNode.connect(dryBus);
       dryBus.connect(dbGain);
+
+      eqNode.connect(fxIn);
+      fxIn.connect(fxDry);
+      fxDry.connect(fxOut);
+      fxIn.connect(revConvolver);
+      revConvolver.connect(revWet);
+      revWet.connect(fxOut);
+      fxIn.connect(dlNode);
+      dlNode.connect(dlWet);
+      dlWet.connect(fxOut);
+      dlNode.connect(dlFb);          // 피드백 루프: delay → gain → 로우패스 → delay
+      dlFb.connect(dlLp);
+      dlLp.connect(dlNode);
+      fxOut.connect(dbGain);
 
       dbGain.connect(panNode || masterGain);
       if (panNode) panNode.connect(masterGain);
@@ -1843,9 +2159,12 @@
     function applyRouting() {
       if (!ctx || !compBus) return;
       const now = ctx.currentTime;
+      const fxActive = (S.mode === "reverb" || S.mode === "delay");
       const compActive = (S.mode === "comp" && compOn);
       compBus.gain.setTargetAtTime(compActive ? 1 : 0, now, 0.012);
-      dryBus.gain.setTargetAtTime(compActive ? 0 : 1, now, 0.012);
+      // FX 모드에서는 메인 드라이 경로를 끊고 fxOut 경로만 쓴다(이중 재생 방지)
+      dryBus.gain.setTargetAtTime((compActive || fxActive) ? 0 : 1, now, 0.012);
+      if (fxOut) fxOut.gain.setTargetAtTime(fxActive ? 1 : 0, now, 0.012);
     }
 
     /* 데시벨 모드 레벨: A = 헤드룸(-7 dB) · B = 헤드룸 + 변화량(±dB)
@@ -1871,6 +2190,89 @@
     function applyPan() {
       if (!ctx || !panNode) return;
       panNode.pan.setTargetAtTime(panTargetValue(), ctx.currentTime, PAN_SMOOTH);
+    }
+
+    /* ══════════════════════════════════════════════
+       리버브 · 딜레이 (Wet/Dry FX 버스)
+    ══════════════════════════════════════════════ */
+    /* 리버브 임펄스 응답 생성 (외부 파일 없이 로컬 합성)
+       Pre-delay(앞쪽 무음) + 초기 반사(ER) + 지수 감쇠 테일(고역 댐핑) — 좌/우 노이즈를 달리해 스테레오 폭 */
+    function makeReverbIR(audioCtx, decaySec, predelaySec) {
+      const sr = audioCtx.sampleRate;
+      const pre = Math.max(0, Math.round(predelaySec * sr));
+      const tail = Math.max(1, Math.round(decaySec * sr));
+      const len = pre + tail;
+      const buf = audioCtx.createBuffer(2, len, sr);
+      const ER_TIMES = [0.0063, 0.0111, 0.0173, 0.0229, 0.0311, 0.0417];
+      const ER_GAINS = [0.62, 0.48, 0.38, 0.29, 0.22, 0.16];
+      const fadeLen = Math.max(1, Math.round(sr * 0.02));
+
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch);
+        let lp = 0;
+        for (let i = 0; i < tail; i++) {
+          const t = i / sr;
+          const prog = Math.min(1, t / decaySec);
+          const white = Math.random() * 2 - 1;
+          const a = 0.88 - 0.72 * prog;            // 시간이 지날수록 고역이 빨리 사라진다
+          lp += a * (white - lp);
+          d[pre + i] = lp * Math.exp(-6.9 * prog); // RT60 = decaySec (-60 dB)
+        }
+        // 초기 반사 — 채널마다 시간/위상을 살짝 다르게 해 스테레오감
+        for (let k = 0; k < ER_TIMES.length; k++) {
+          const j = Math.round((predelaySec + ER_TIMES[k] * (ch ? 1.07 : 1)) * sr);
+          if (j < len) d[j] += (ch ? -1 : 1) * ER_GAINS[k] * (1 - k * 0.06);
+        }
+        for (let i = len - fadeLen; i < len; i++) d[i] *= (len - i) / fadeLen;
+      }
+
+      // 에너지 정규화 — 입력 RMS와 비슷한 레벨로 돌아오게
+      let energy = 0;
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch);
+        for (let i = 0; i < len; i++) energy += d[i] * d[i];
+      }
+      const scale = energy > 1e-12 ? 0.8 / Math.sqrt(energy) : 0;
+      if (scale) {
+        for (let ch = 0; ch < 2; ch++) {
+          const d = buf.getChannelData(ch);
+          for (let i = 0; i < len; i++) d[i] *= scale;
+        }
+      }
+      return buf;
+    }
+
+    function applyReverbParams() {
+      if (!ctx || !revConvolver || !revQ) return;
+      const key = revQ.decay.toFixed(2) + "|" + revQ.predelay.toFixed(3);
+      if (key === revIrKey && revConvolver.buffer) return;
+      revConvolver.buffer = makeReverbIR(ctx, revQ.decay, revQ.predelay);
+      revIrKey = key;
+    }
+
+    function applyDelayParams() {
+      if (!ctx || !dlNode || !dlQ) return;
+      const now = ctx.currentTime;
+      dlNode.delayTime.setTargetAtTime(dlQ.time, now, 0.05);
+      dlFb.gain.setTargetAtTime(dlQ.feedback, now, 0.05);
+    }
+
+    /* A = 드라이(원음) · B = FX 적용 — B의 Wet/Dry 비율은 mix 그대로 */
+    function fxMixValue() {
+      if (S.mode === "reverb") return (revSide === "B" && revQ) ? revQ.mix : 0;
+      if (S.mode === "delay") return (dlSide === "B" && dlQ) ? dlQ.mix : 0;
+      return 0;
+    }
+
+    function applyFx() {
+      if (!ctx || !fxDry) return;
+      const now = ctx.currentTime;
+      const mix = fxMixValue();
+      fxDry.gain.setTargetAtTime(1 - mix, now, 0.02);
+      revWet.gain.setTargetAtTime((S.mode === "reverb" && revSide === "B") ? mix : 0, now, 0.02);
+      dlWet.gain.setTargetAtTime((S.mode === "delay" && dlSide === "B") ? mix : 0, now, 0.02);
+      if (S.mode === "reverb") applyReverbParams();
+      if (S.mode === "delay") applyDelayParams();
     }
 
     function applyCompParams() {
@@ -2832,6 +3234,367 @@
     }
 
     /* ══════════════════════════════════════════════
+       리버브(REVERB) 공간감 훈련
+       A = 드라이(원음) · B = 리버브 적용
+    ══════════════════════════════════════════════ */
+    function pickOption(opts, prevQ, type) {
+      let o = pick(opts);
+      if (prevQ && prevQ.type === type && prevQ.answerKey === o.key && opts.length > 1) {
+        const i = opts.indexOf(o);
+        o = opts[(i + 1) % opts.length];
+      }
+      return o;
+    }
+
+    function labelByKey(opts, key) {
+      for (let i = 0; i < opts.length; i++) if (opts[i].key === key) return opts[i].label;
+      return String(key);
+    }
+
+    function newRevQuestion() {
+      initAudio();
+      const sel = $("revType").value;
+      const type = (sel === "mixed") ? pick(REVERB_TYPE_ORDER) : sel;
+
+      let decay = 1.2, predelay = 0.035, mix = FX_DEFAULT_MIX;
+      let opts, answerKey;
+      if (type === "decay") {
+        opts = REVERB_DECAYS;
+        const o = pickOption(opts, revQ, type);
+        decay = o.v; answerKey = o.key;
+      } else if (type === "predelay") {
+        opts = REVERB_PREDELAYS;
+        const o = pickOption(opts, revQ, type);
+        predelay = o.v; answerKey = o.key;
+      } else {
+        opts = REVERB_MIXES;
+        const o = pickOption(opts, revQ, type);
+        mix = o.v; answerKey = o.key;
+      }
+
+      revQ = { type: type, decay: decay, predelay: predelay, mix: mix, opts: opts, answerKey: answerKey };
+      revAnswered = false;
+      revPicked = null;
+      revSide = "A";
+      applyFx();
+      updateABBtn();
+      renderRevAnswers();
+      renderFxBar("rev");
+      updateRevLive();
+      setRevFeedback("neutral", "새 문제 — " + REVERB_TYPE_LABEL[type] + ". A(드라이)와 B(리버브)를 오가며 들어보세요.");
+    }
+
+    function renderRevAnswers() {
+      const grid = $("revAnswers");
+      grid.innerHTML = "";
+      if (!revQ) return;
+      revQ.opts.forEach(function (o) {
+        const btn = document.createElement("button");
+        btn.className = "answer-btn";
+        btn.dataset.key = o.key;
+        btn.textContent = o.label;
+        btn.addEventListener("click", function () { handleRevAnswer(o.key, btn); });
+        grid.appendChild(btn);
+      });
+    }
+
+    function handleRevAnswer(key, btn) {
+      if (!S.isPlaying) startPlayback();
+      if (revAnswered || !revQ) return;
+      revAnswered = true;
+      revPicked = key;
+
+      const type = revQ.type;
+      const ok = (key === revQ.answerKey);
+
+      if (!revStats.byType[type]) revStats.byType[type] = { ok: 0, total: 0 };
+      revStats.byType[type].total += 1;
+      revStats.total += 1;
+
+      document.querySelectorAll("#revAnswers .answer-btn").forEach(function (b) {
+        b.disabled = true;
+        if (b.dataset.key === revQ.answerKey) b.classList.add("correct");
+      });
+
+      if (ok) {
+        revStats.correct += 1;
+        revStats.streak += 1;
+        revStats.byType[type].ok += 1;
+      } else {
+        revStats.streak = 0;
+        if (btn) btn.classList.add("wrong");
+      }
+
+      saveJSON(REVERB_STORAGE, revStats);
+      renderRevStats();
+
+      // 정답 잔향을 바로 들을 수 있게 B로 넘긴다
+      revSide = "B";
+      applyFx();
+      updateABBtn();
+      updateRevLive();
+      renderFxBar("rev");
+
+      const info = "정답: " + revCorrectText();
+      if (ok) setRevFeedback("good", "정답! " + info);
+      else setRevFeedback("bad", "오답 — 고른 답: " + labelByKey(revQ.opts, key) + " / " + info);
+
+      if (CH.active) chOnAnswer(ok);
+    }
+
+    function revCorrectText() {
+      if (!revQ) return "";
+      return labelByKey(revQ.opts, revQ.answerKey) +
+        " — 잔향 " + revQ.decay + "s · Pre-delay " + Math.round(revQ.predelay * 1000) +
+        "ms · Wet " + Math.round(revQ.mix * 100) + "%";
+    }
+
+    function updateRevLive() {
+      const el = $("revLive");
+      if (!el) return;
+      if (revAnswered) el.textContent = "정답 확인 · B에서 정답 잔향을 들을 수 있습니다";
+      else el.textContent = (revSide === "B") ? "듣기: B · 리버브 적용" : "듣기: A · 드라이(원음)";
+    }
+
+    function setRevFeedback(type, msg) {
+      const el = $("revFeedback");
+      el.className = "feedback" + (type ? " " + type : "");
+      $("revFeedbackText").textContent = msg;
+    }
+
+    function renderRevStats() {
+      const acc = revStats.total ? Math.round((revStats.correct / revStats.total) * 100) : 0;
+      $("revAcc").textContent = acc + "%";
+      $("revStreak").textContent = revStats.streak;
+      $("revTotal").textContent = revStats.total;
+
+      const list = $("revWeakList");
+      list.innerHTML = "";
+      const rows = REVERB_TYPE_ORDER.filter(function (t) { return revStats.byType[t]; });
+      if (!rows.length) {
+        list.innerHTML = '<span style="color:var(--muted);font-size:0.8rem;">아직 기록이 없습니다.</span>';
+        return;
+      }
+      rows.forEach(function (t) {
+        const v = revStats.byType[t];
+        const pct = v.total ? Math.round((v.ok / v.total) * 100) : 0;
+        const div = document.createElement("div");
+        div.className = "weak-item";
+        div.innerHTML = "<span>" + REVERB_TYPE_LABEL[t] + "</span><span style=\"color:" +
+          (pct < 60 ? "var(--bad)" : "var(--good)") + "\">" + pct + "% (" + (v.ok || 0) + "/" + (v.total || 0) + ")</span>";
+        list.appendChild(div);
+      });
+    }
+
+    /* ══════════════════════════════════════════════
+       딜레이(DELAY) 에코 훈련
+       A = 드라이(원음) · B = 딜레이 적용
+    ══════════════════════════════════════════════ */
+    function newDlQuestion() {
+      initAudio();
+      const sel = $("dlType").value;
+      const type = (sel === "mixed") ? pick(DELAY_TYPE_ORDER) : sel;
+
+      let time = DELAY_DEFAULT_TIME, feedback = DELAY_DEFAULT_FEEDBACK;
+      const mix = FX_DEFAULT_MIX;
+      let opts, answerKey;
+      if (type === "time") {
+        opts = DELAY_TIMES;
+        const o = pickOption(opts, dlQ, type);
+        time = o.v; answerKey = o.key;
+      } else {
+        opts = DELAY_FEEDBACKS;
+        const o = pickOption(opts, dlQ, type);
+        feedback = o.v; answerKey = o.key;
+      }
+
+      dlQ = { type: type, time: time, feedback: feedback, mix: mix, opts: opts, answerKey: answerKey };
+      dlAnswered = false;
+      dlPicked = null;
+      dlSide = "A";
+      applyFx();
+      updateABBtn();
+      renderDlAnswers();
+      renderFxBar("dl");
+      updateDlLive();
+      setDlFeedback("neutral", "새 문제 — " + DELAY_TYPE_LABEL[type] + ". A(드라이)와 B(딜레이)를 오가며 들어보세요.");
+    }
+
+    function renderDlAnswers() {
+      const grid = $("dlAnswers");
+      grid.innerHTML = "";
+      if (!dlQ) return;
+      dlQ.opts.forEach(function (o) {
+        const btn = document.createElement("button");
+        btn.className = "answer-btn";
+        btn.dataset.key = o.key;
+        btn.textContent = o.label;
+        btn.addEventListener("click", function () { handleDlAnswer(o.key, btn); });
+        grid.appendChild(btn);
+      });
+    }
+
+    function handleDlAnswer(key, btn) {
+      if (!S.isPlaying) startPlayback();
+      if (dlAnswered || !dlQ) return;
+      dlAnswered = true;
+      dlPicked = key;
+
+      const type = dlQ.type;
+      const ok = (key === dlQ.answerKey);
+
+      if (!dlStats.byType[type]) dlStats.byType[type] = { ok: 0, total: 0 };
+      dlStats.byType[type].total += 1;
+      dlStats.total += 1;
+
+      document.querySelectorAll("#dlAnswers .answer-btn").forEach(function (b) {
+        b.disabled = true;
+        if (b.dataset.key === dlQ.answerKey) b.classList.add("correct");
+      });
+
+      if (ok) {
+        dlStats.correct += 1;
+        dlStats.streak += 1;
+        dlStats.byType[type].ok += 1;
+      } else {
+        dlStats.streak = 0;
+        if (btn) btn.classList.add("wrong");
+      }
+
+      saveJSON(DELAY_STORAGE, dlStats);
+      renderDlStats();
+
+      dlSide = "B";
+      applyFx();
+      updateABBtn();
+      updateDlLive();
+      renderFxBar("dl");
+
+      const info = "정답: " + dlCorrectText();
+      if (ok) setDlFeedback("good", "정답! " + info);
+      else setDlFeedback("bad", "오답 — 고른 답: " + labelByKey(dlQ.opts, key) + " / " + info);
+
+      if (CH.active) chOnAnswer(ok);
+    }
+
+    function dlCorrectText() {
+      if (!dlQ) return "";
+      return labelByKey(dlQ.opts, dlQ.answerKey) +
+        " — 간격 " + Math.round(dlQ.time * 1000) + "ms · 피드백 " + Math.round(dlQ.feedback * 100) +
+        "% · Wet " + Math.round(dlQ.mix * 100) + "%";
+    }
+
+    function updateDlLive() {
+      const el = $("dlLive");
+      if (!el) return;
+      if (dlAnswered) el.textContent = "정답 확인 · B에서 정답 에코를 들을 수 있습니다";
+      else el.textContent = (dlSide === "B") ? "듣기: B · 딜레이 적용" : "듣기: A · 드라이(원음)";
+    }
+
+    function setDlFeedback(type, msg) {
+      const el = $("dlFeedback");
+      el.className = "feedback" + (type ? " " + type : "");
+      $("dlFeedbackText").textContent = msg;
+    }
+
+    function renderDlStats() {
+      const acc = dlStats.total ? Math.round((dlStats.correct / dlStats.total) * 100) : 0;
+      $("dlAcc").textContent = acc + "%";
+      $("dlStreak").textContent = dlStats.streak;
+      $("dlTotal").textContent = dlStats.total;
+
+      const list = $("dlWeakList");
+      list.innerHTML = "";
+      const rows = DELAY_TYPE_ORDER.filter(function (t) { return dlStats.byType[t]; });
+      if (!rows.length) {
+        list.innerHTML = '<span style="color:var(--muted);font-size:0.8rem;">아직 기록이 없습니다.</span>';
+        return;
+      }
+      rows.forEach(function (t) {
+        const v = dlStats.byType[t];
+        const pct = v.total ? Math.round((v.ok / v.total) * 100) : 0;
+        const div = document.createElement("div");
+        div.className = "weak-item";
+        div.innerHTML = "<span>" + DELAY_TYPE_LABEL[t] + "</span><span style=\"color:" +
+          (pct < 60 ? "var(--bad)" : "var(--good)") + "\">" + pct + "% (" + (v.ok || 0) + "/" + (v.total || 0) + ")</span>";
+        list.appendChild(div);
+      });
+    }
+
+    /* 두 FX 모드가 같이 쓰는 정답 비교 바 */
+    function fxBarDom(kind) {
+      return kind === "rev"
+        ? { labels: "revLabels", ok: "revMarkCorrect", pk: "revMarkPicked", read: "revBarRead", title: "revBarTitle" }
+        : { labels: "dlLabels", ok: "dlMarkCorrect", pk: "dlMarkPicked", read: "dlBarRead", title: "dlBarTitle" };
+    }
+
+    function fxBarPct(i, n) {
+      return ((i + 0.5) / Math.max(1, n)) * 100;
+    }
+
+    function renderFxBar(kind) {
+      const isRev = (kind === "rev");
+      const q = isRev ? revQ : dlQ;
+      const answered = isRev ? revAnswered : dlAnswered;
+      const picked = isRev ? revPicked : dlPicked;
+      const dom = fxBarDom(kind);
+      const labels = $(dom.labels);
+      const read = $(dom.read);
+      const okMark = $(dom.ok);
+      const pkMark = $(dom.pk);
+      labels.innerHTML = "";
+      if (!q) return;
+
+      const opts = q.opts || [];
+      opts.forEach(function (o) {
+        const s = document.createElement("span");
+        s.textContent = o.short || o.label;
+        labels.appendChild(s);
+      });
+      $(dom.title).textContent = (isRev ? REVERB_TYPE_LABEL[q.type] : DELAY_TYPE_LABEL[q.type]) + " 비교";
+
+      const idxOf = function (key) {
+        for (let i = 0; i < opts.length; i++) if (opts[i].key === key) return i;
+        return -1;
+      };
+      const cIdx = idxOf(q.answerKey);
+      labels.querySelectorAll("span").forEach(function (s, i) {
+        s.classList.toggle("on", answered && i === cIdx);
+      });
+
+      if (!answered) {
+        okMark.classList.remove("show");
+        pkMark.classList.remove("show");
+        read.textContent = "정답을 고르면 표시됩니다";
+        read.className = "";
+        return;
+      }
+
+      const hit = picked != null && picked === q.answerKey;
+      okMark.style.left = fxBarPct(cIdx, opts.length) + "%";
+      okMark.classList.add("show");
+      read.textContent = (hit ? "정답 " : "정답은 ") + labelByKey(opts, q.answerKey);
+      read.className = hit ? "ok" : "bad";
+
+      const pIdx = picked != null ? idxOf(picked) : -1;
+      if (!hit && pIdx >= 0) {
+        pkMark.style.left = fxBarPct(pIdx, opts.length) + "%";
+        pkMark.classList.add("show");
+      } else {
+        pkMark.classList.remove("show");
+      }
+    }
+
+    /* 리버브·딜레이 모드에 들어올 때 연속 소음(핑크)이면 타격감 있는 내장 트랙으로 자동 전환 */
+    async function ensureFxSource() {
+      if (S.sourceId !== "pink") return;
+      await changeSource("loop");
+      if (S.sourceId === "loop") {
+        setSourceNote("리버브·딜레이 훈련은 임팩트가 잘 들리는 ‘무료 내장 트랙’으로 자동 전환했습니다 — 아래 음원 선택에서 언제든 핑크 노이즈·내 음원으로 바꿀 수 있어요.", false);
+      }
+    }
+
+    /* ══════════════════════════════════════════════
        챌린지 · 랭킹 (Google Sheets + Apps Script 웹 앱)
     ══════════════════════════════════════════════ */
     const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzhRdgiAXsVBChLkJWva9AjlAOL1e4eWgS3RHwHHEr9IsvyUELu-DY_fqpqcf-irhIBXg/exec";
@@ -2845,10 +3608,7 @@
 
     function chModeValue() {
       const v = $("chMode").value;
-      if (v === "comp") return "comp";
-      if (v === "pitch") return "pitch";
-      if (v === "db") return "db";
-      if (v === "pan") return "pan";
+      if (["comp", "pitch", "db", "pan", "reverb", "delay"].indexOf(v) >= 0) return v;
       return "eq";
     }
 
@@ -2864,7 +3624,7 @@
     }
 
     function chSetLock(locked) {
-      ["bandMode", "dirMode", "gainMode", "compType", "compLevel", "pitchScale", "pitchOctave", "dbLevel", "panLevel"].forEach(function (id) {
+      ["bandMode", "dirMode", "gainMode", "compType", "compLevel", "pitchScale", "pitchOctave", "dbLevel", "panLevel", "revType", "dlType"].forEach(function (id) {
         $(id).disabled = locked;
       });
       $("chName").disabled = locked;
@@ -2909,6 +3669,8 @@
       else if (CH.mode === "pitch") { newPitchQuestion(true); updatePitchHint(); }
       else if (CH.mode === "db") newDbQuestion();
       else if (CH.mode === "pan") newPanQuestion();
+      else if (CH.mode === "reverb") newRevQuestion();
+      else if (CH.mode === "delay") newDlQuestion();
       else newCompQuestion();
       if (CH.mode !== "pitch" && !S.isPlaying) startPlayback();
     }
@@ -2942,6 +3704,8 @@
         else if (CH.mode === "pitch") newPitchQuestion(true);
         else if (CH.mode === "db") newDbQuestion();
         else if (CH.mode === "pan") newPanQuestion();
+        else if (CH.mode === "reverb") newRevQuestion();
+        else if (CH.mode === "delay") newDlQuestion();
         else newCompQuestion();
       }, CH.index >= CH_SIZE ? 900 : 1100);
     }
@@ -3044,7 +3808,7 @@
 
     function updateABBtn() {
       const b = $("btnAB");
-      b.classList.remove("eq-active", "comp-active", "db-active", "pan-active");
+      b.classList.remove("eq-active", "comp-active", "db-active", "pan-active", "rev-active", "dl-active");
       if (S.mode === "eq") {
         b.textContent = eqEnabled ? "EQ: ON" : "BYPASS (원음)";
         if (eqEnabled) b.classList.add("eq-active");
@@ -3054,6 +3818,12 @@
       } else if (S.mode === "pan") {
         b.textContent = (panSide === "A") ? "듣기: A · 센터" : "듣기: B · 출제 위치";
         if (panSide === "B") b.classList.add("pan-active");
+      } else if (S.mode === "reverb") {
+        b.textContent = (revSide === "A") ? "듣기: A · 드라이" : "듣기: B · 리버브";
+        if (revSide === "B") b.classList.add("rev-active");
+      } else if (S.mode === "delay") {
+        b.textContent = (dlSide === "A") ? "듣기: A · 드라이" : "듣기: B · 딜레이";
+        if (dlSide === "B") b.classList.add("dl-active");
       } else {
         if (compQ && compQ.type === "presence") {
           b.textContent = "듣기: " + currentSideLabel();
@@ -3079,6 +3849,18 @@
         dbSide = (dbSide === "A") ? "B" : "A";
         applyDbGain();
         if (!S.isPlaying) startPlayback();
+      } else if (S.mode === "reverb") {
+        if (!revQ) newRevQuestion();
+        revSide = (revSide === "A") ? "B" : "A";
+        applyFx();
+        updateRevLive();
+        if (!S.isPlaying) startPlayback();
+      } else if (S.mode === "delay") {
+        if (!dlQ) newDlQuestion();
+        dlSide = (dlSide === "A") ? "B" : "A";
+        applyFx();
+        updateDlLive();
+        if (!S.isPlaying) startPlayback();
       } else {
         compOn = !compOn;
         applyRouting();
@@ -3095,12 +3877,16 @@
       $("tabPitch").classList.toggle("active", mode === "pitch");
       $("tabDb").classList.toggle("active", mode === "db");
       $("tabPan").classList.toggle("active", mode === "pan");
+      $("tabReverb").classList.toggle("active", mode === "reverb");
+      $("tabDelay").classList.toggle("active", mode === "delay");
       $("tabChallenge").classList.toggle("active", mode === "challenge");
       $("panelEq").classList.toggle("panel-hidden", mode !== "eq");
       $("panelComp").classList.toggle("panel-hidden", mode !== "comp");
       $("panelPitch").classList.toggle("panel-hidden", mode !== "pitch");
       $("panelDb").classList.toggle("panel-hidden", mode !== "db");
       $("panelPan").classList.toggle("panel-hidden", mode !== "pan");
+      $("panelReverb").classList.toggle("panel-hidden", mode !== "reverb");
+      $("panelDelay").classList.toggle("panel-hidden", mode !== "delay");
       $("panelChallenge").classList.toggle("panel-hidden", mode !== "challenge");
       $("stageCard").classList.toggle("panel-hidden", mode === "challenge");
       $("sourceRow").classList.toggle("panel-hidden", mode === "pitch");
@@ -3134,11 +3920,24 @@
         else { applyPan(); renderPanAnswers(); renderPanBar(); updatePanLive(); }
         renderPanStats();
       }
+      if (mode === "reverb") {
+        ensureFxSource();
+        if (!revQ || revAnswered) newRevQuestion();
+        else { applyFx(); renderRevAnswers(); renderFxBar("rev"); updateRevLive(); }
+        renderRevStats();
+      }
+      if (mode === "delay") {
+        ensureFxSource();
+        if (!dlQ || dlAnswered) newDlQuestion();
+        else { applyFx(); renderDlAnswers(); renderFxBar("dl"); updateDlLive(); }
+        renderDlStats();
+      }
       if (mode === "challenge") chLoad();
       applyFilters();
       applyRouting();
       applyDbGain();
       applyPan();
+      applyFx();
       updateABBtn();
       updateMeter();
       updateSourceNote();
@@ -3244,6 +4043,8 @@
       else if (S.mode === "pitch") newPitchQuestion(true);
       else if (S.mode === "db") newDbQuestion();
       else if (S.mode === "pan") newPanQuestion();
+      else if (S.mode === "reverb") newRevQuestion();
+      else if (S.mode === "delay") newDlQuestion();
       else newCompQuestion();
       if (!S.isPlaying && S.mode !== "pitch") startPlayback();
     });
@@ -3297,6 +4098,8 @@
     $("tabPitch").addEventListener("click", function () { setMode("pitch"); });
     $("tabDb").addEventListener("click", function () { setMode("db"); });
     $("tabPan").addEventListener("click", function () { setMode("pan"); });
+    $("tabReverb").addEventListener("click", function () { setMode("reverb"); });
+    $("tabDelay").addEventListener("click", function () { setMode("delay"); });
     $("tabChallenge").addEventListener("click", function () { if (!CH.active) setMode("challenge"); });
 
     $("btnPitchPlay").addEventListener("click", function () {
@@ -3329,6 +4132,24 @@
     $("dbLevel").addEventListener("change", function () { newDbQuestion(); });
 
     $("panLevel").addEventListener("change", function () { newPanQuestion(); });
+
+    $("revType").addEventListener("change", function () { newRevQuestion(); });
+
+    $("dlType").addEventListener("change", function () { newDlQuestion(); });
+
+    $("btnRevReset").addEventListener("click", function () {
+      revStats = { total: 0, correct: 0, streak: 0, byType: {} };
+      saveJSON(REVERB_STORAGE, revStats);
+      renderRevStats();
+      setRevFeedback("neutral", "유형별 정답률 기록을 초기화했습니다.");
+    });
+
+    $("btnDlReset").addEventListener("click", function () {
+      dlStats = { total: 0, correct: 0, streak: 0, byType: {} };
+      saveJSON(DELAY_STORAGE, dlStats);
+      renderDlStats();
+      setDlFeedback("neutral", "유형별 정답률 기록을 초기화했습니다.");
+    });
 
     $("btnPanReset").addEventListener("click", function () {
       panStats = { total: 0, correct: 0, streak: 0, byPan: {} };
@@ -3392,6 +4213,8 @@
     renderPanStats();
     renderPanBar();
     updatePanLive();
+    renderRevStats();
+    renderDlStats();
     newEqQuestion();
     updateABBtn();
     updateSourceNote();
@@ -3447,6 +4270,44 @@
       outRms: probeRms,
       outDb: function () { return 20 * Math.log10(probeRms() + 1e-12); },
       lr: probeLr,
+      fx: function () {
+        const ir = (revConvolver && revConvolver.buffer) ? revConvolver.buffer : null;
+        let irOffsetMs = null, irMs = null;
+        if (ir) {
+          irMs = Math.round(ir.duration * 1000);
+          const d = ir.getChannelData(0);
+          for (let i = 0; i < d.length; i++) {
+            if (Math.abs(d[i]) > 1e-4) { irOffsetMs = Math.round((i / ir.sampleRate) * 1000); break; }
+          }
+        }
+        return {
+          mode: S.mode,
+          fxOut: fxOut ? +fxOut.gain.value.toFixed(4) : null,
+          dry: fxDry ? +fxDry.gain.value.toFixed(4) : null,
+          revWet: revWet ? +revWet.gain.value.toFixed(4) : null,
+          dlWet: dlWet ? +dlWet.gain.value.toFixed(4) : null,
+          irMs: irMs, irOffsetMs: irOffsetMs,
+          delayTimeMs: dlNode ? Math.round(dlNode.delayTime.value * 1000) : null,
+          feedback: dlFb ? +dlFb.gain.value.toFixed(3) : null,
+          revSide: revSide, revAnswered: revAnswered, revPicked: revPicked, rev: revQ,
+          dlSide: dlSide, dlAnswered: dlAnswered, dlPicked: dlPicked, dl: dlQ
+        };
+      },
+      /* 출력 RMS 엔벨로프(ms 시간, step 간격) — 잔향·에코 꼬리 측정용 */
+      tail: function (ms, step) {
+        return new Promise(function (resolve) {
+          const dur = Math.max(200, ms || 2000);
+          const st = Math.max(20, step || 50);
+          const t0 = performance.now();
+          const out = [];
+          const tick = function () {
+            out.push({ t: Math.round(performance.now() - t0), db: +(20 * Math.log10(probeRms() + 1e-12)).toFixed(2) });
+            if (performance.now() - t0 >= dur) resolve(out);
+            else setTimeout(tick, st);
+          };
+          tick();
+        });
+      },
       pan: function () {
         return {
           target: panTargetValue(),
