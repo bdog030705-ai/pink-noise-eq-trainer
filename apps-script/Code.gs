@@ -1,6 +1,6 @@
 /**
  * 사운드 귀 훈련 — 실시간 랭킹 API (Google Sheets 연동, 무료)
- *   GET  ?mode=all|eq|comp|pitch  → TOP 10 랭킹 JSON
+ *   GET  ?mode=all|eq|comp|pitch|db  → TOP 10 랭킹 JSON (modes 필드에 현재 허용 모드 목록 포함)
  *   POST {name, mode, score, total, streak}
  *        → (닉네임, 모드)별 행은 하나만 유지하고, 더 높은 기록일 때만 덮어쓴 뒤 랭킹 JSON
  * 배포: 웹 앱 · 실행 주체 "나" · 액세스 권한 "모든 사용자"
@@ -9,9 +9,9 @@ var SHEET_NAME = 'rankings';
 var HEADERS = ['timestamp', 'name', 'mode', 'score', 'total', 'accuracy', 'streak'];
 var TOP_N = 10;
 var TIMEZONE = 'Asia/Seoul';
-var MODES = ['eq', 'comp', 'pitch'];
+var MODES = ['eq', 'comp', 'pitch', 'db'];
 
-/** 모드 정규화: eq / comp / pitch 만 허용, 그 외에는 eq 로 폴백 */
+/** 모드 정규화: eq / comp / pitch / db 만 허용, 그 외에는 eq 로 폴백 */
 function normMode_(v) {
   var m = String(v == null ? '' : v).trim().toLowerCase();
   return MODES.indexOf(m) >= 0 ? m : 'eq';
@@ -84,7 +84,7 @@ function doGet(e) {
   var mode = p.mode || 'all';
   try {
     var t = top_(mode);
-    return reply_({ ok: true, mode: mode, players: t.players, updated: Utilities.formatDate(new Date(), TIMEZONE, 'MM-dd HH:mm:ss'), ranking: t.rows }, p.callback);
+    return reply_({ ok: true, mode: mode, modes: MODES, players: t.players, updated: Utilities.formatDate(new Date(), TIMEZONE, 'MM-dd HH:mm:ss'), ranking: t.rows }, p.callback);
   } catch (err) {
     return reply_({ ok: false, error: String(err) }, p.callback);
   }

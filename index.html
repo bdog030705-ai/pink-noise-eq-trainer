@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f1115" />
-  <title>🎧 사운드 귀 훈련 · EQ · 컴프 · 절대음감</title>
+  <title>🎧 사운드 귀 훈련 · EQ · 컴프 · 절대음감 · 데시벨</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -21,6 +21,8 @@
       --comp-glow: rgba(55, 211, 192, 0.22);
       --pitch-on: #b284ff;
       --pitch-glow: rgba(178, 132, 255, 0.3);
+      --db-on: #45d8ff;
+      --db-glow: rgba(69, 216, 255, 0.28);
       --good: #2ecc71;
       --bad: #ff5c6c;
     }
@@ -83,7 +85,7 @@
 
     .tabs {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 6px;
     }
     .tab {
@@ -116,6 +118,7 @@
     #tabComp.active { border-color: rgba(55, 211, 192, 0.6); box-shadow: 0 4px 16px var(--comp-glow); }
     #tabChallenge.active { border-color: rgba(255, 214, 92, 0.6); box-shadow: 0 4px 16px rgba(255, 214, 92, 0.2); }
     #tabPitch.active { border-color: rgba(178, 132, 255, 0.65); box-shadow: 0 4px 16px var(--pitch-glow); }
+    #tabDb.active { border-color: rgba(69, 216, 255, 0.6); box-shadow: 0 4px 16px var(--db-glow); }
     .tab.locked { opacity: 0.4; pointer-events: none; }
 
     /* ── 절대음감 · 피아노 건반 ── */
@@ -191,10 +194,26 @@
       margin-top: 8px;
       line-height: 1.45;
     }
-    @media (max-width: 420px) {
-      .tab { padding: 10px 2px; font-size: 0.74rem; }
-      .tab .tab-sub { font-size: 0.6rem; letter-spacing: 0.04em; }
+    @media (max-width: 480px) {
+      .tab {
+        padding: 9px 2px;
+        font-size: 0.7rem;
+        gap: 1px;
+        word-break: keep-all;
+      }
+      .tab .tab-sub { font-size: 0.56rem; letter-spacing: 0.03em; }
     }
+
+    /* ── 데시벨(dB) 모드 ── */
+    .db-note {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .db-note b { color: var(--db-on); font-weight: 700; }
 
     .card {
       background: var(--panel);
@@ -337,6 +356,12 @@
       color: #06211d;
       border-color: var(--comp-on);
       box-shadow: 0 4px 14px var(--comp-glow);
+    }
+    .btn-ab.db-active {
+      background: var(--db-on);
+      color: #04222c;
+      border-color: var(--db-on);
+      box-shadow: 0 4px 14px var(--db-glow);
     }
 
     .btn-next {
@@ -684,8 +709,8 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>🎧 사운드 귀 훈련 <span class="h1-sub">EQ · 컴프 · 절대음감</span></h1>
-        <div class="sub">핑크 노이즈 · 내장 트랙 · 내 음원으로 듣고 맞히기 · 피아노로 음 찾기</div>
+        <h1>🎧 사운드 귀 훈련 <span class="h1-sub">EQ · 컴프 · 절대음감 · dB</span></h1>
+        <div class="sub">핑크 노이즈 · 내장 트랙 · 내 음원으로 듣고 맞히기 · 피아노로 음 찾기 · 레벨 차이 맞히기</div>
       </div>
       <span class="badge">이어폰/헤드폰 권장</span>
     </header>
@@ -694,6 +719,7 @@
       <button class="tab active" id="tabEq" data-mode="eq">🎛️ 주파수 훈련<span class="tab-sub">EQ</span></button>
       <button class="tab" id="tabComp" data-mode="comp">🎚️ 컴프레서 훈련<span class="tab-sub">COMPRESSOR</span></button>
       <button class="tab" id="tabPitch" data-mode="pitch">🎹 절대음감<span class="tab-sub">PITCH</span></button>
+      <button class="tab" id="tabDb" data-mode="db">🔊 데시벨 (dB)<span class="tab-sub">LEVEL</span></button>
       <button class="tab" id="tabChallenge" data-mode="challenge">🏆 10문제 챌린지<span class="tab-sub">RANKING</span></button>
     </nav>
 
@@ -931,13 +957,62 @@
       </section>
     </section>
 
+    <!-- ══════════ 데시벨 (dB) ══════════ -->
+    <section id="panelDb" class="panel-hidden">
+      <section class="stats">
+        <div class="stat-box">
+          <div class="stat-label">정답률</div>
+          <div class="stat-val" id="dbAcc">0%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">연속 정답</div>
+          <div class="stat-val" id="dbStreak">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">푼 문제</div>
+          <div class="stat-val" id="dbTotal">0</div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <label class="field">난이도 (스텝)
+          <select id="dbLevel">
+            <option value="basic" selected>기본 (&plusmn;6 / &plusmn;3 dB)</option>
+            <option value="mid">중급 (&plusmn;6 / &plusmn;3 / &plusmn;1 dB)</option>
+            <option value="adv">고급 (&plusmn;3 / &plusmn;1 / &plusmn;0.5 dB)</option>
+          </select>
+        </label>
+        <div class="db-note">
+          <b>A</b>는 기준 레벨(0 dB), <b>B</b>는 설정한 만큼 레벨이 바뀐 소리입니다. 소리는 같고 음량만 달라요.
+          리미터에 걸려 차이가 뭉개지지 않도록 dB 모드에서는 전체 레벨을 <b>-7 dB</b> 낮춰 재생합니다 —
+          실제 차이는 선택지에 적힌 dB 그대로입니다.
+        </div>
+      </section>
+
+      <div class="feedback neutral" id="dbFeedback" style="margin-top:12px">
+        <span id="dbFeedbackText">재생을 누르고 A/B를 오가며 레벨 차이를 골라보세요.</span>
+      </div>
+
+      <section class="card" style="margin-top:12px">
+        <div class="answer-grid" id="dbAnswers"></div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <div class="history-header">
+          <span>dB별 정답률 기록</span>
+          <button class="btn-reset" id="btnDbReset">기록 초기화</button>
+        </div>
+        <div class="weak-list" id="dbWeakList"></div>
+      </section>
+    </section>
+
     <!-- ══════════ 챌린지 · 랭킹 ══════════ -->
     <section id="panelChallenge" class="panel-hidden">
       <section class="card">
         <div class="ch-title">🏆 10문제 챌린지</div>
         <div class="ch-desc">
           닉네임을 넣고 모드를 고른 뒤 시작하세요. 10문제를 연속으로 풀면 점수(정답 수 · 정답률 · 최고 연속 정답)가
-          구글 시트 랭킹판에 자동 등록되고, 아래 실시간 TOP 10 에 바로 올라갑니다. (절대음감은 지금 설정된 음계·옥타브로 출제)
+          구글 시트 랭킹판에 자동 등록되고, 아래 실시간 TOP 10 에 바로 올라갑니다. (절대음감·데시벨은 지금 설정된 난이도로 출제)
         </div>
         <div class="controls-row two">
           <label class="field">닉네임
@@ -948,6 +1023,7 @@
               <option value="eq">🎛️ 주파수 (EQ)</option>
               <option value="comp">🎚️ 컴프레서 (COMP)</option>
               <option value="pitch">🎹 절대음감 (PITCH)</option>
+              <option value="db">🔊 데시벨 (dB)</option>
             </select>
           </label>
         </div>
@@ -964,6 +1040,7 @@
               <option value="eq">EQ</option>
               <option value="comp">COMP</option>
               <option value="pitch">절대음감</option>
+              <option value="db">데시벨</option>
             </select>
             <button class="btn-reset" id="chRefresh">새로고침</button>
           </div>
@@ -999,6 +1076,17 @@
     const EQ_STORAGE = "pink_eq_trainer_stats_v1";
     const COMP_STORAGE = "comp_trainer_stats_v1";
     const PITCH_STORAGE = "pitch_trainer_stats_v1";
+    const DB_STORAGE = "db_trainer_stats_v1";
+
+    /* ── 데시벨(dB) 레벨 차이 훈련 ── */
+    const DB_HEADROOM_DB = -7;   // A(기준)에 두는 헤드룸 — -6~+6 dB가 리미터에 걸리지 않는다
+    const DB_STEPS = {
+      basic: [-6, -3, 3, 6],
+      mid: [-6, -3, -1, 1, 3, 6],
+      adv: [-3, -1, -0.5, 0.5, 1, 3]
+    };
+    const MODE_LABELS = { eq: "주파수", comp: "컴프레서", pitch: "절대음감", db: "데시벨" };
+    const MODE_LABELS_FULL = { eq: "주파수(EQ)", comp: "컴프레서(COMP)", pitch: "절대음감(PITCH)", db: "데시벨(dB)" };
 
     /* ── 절대음감 피아노 ── */
     const A4_HZ = 440;
@@ -1065,6 +1153,8 @@
     let dryBus = null;
     let masterGain = null;
     let limiter = null;
+    let dbGain = null;      // 데시벨 모드 레벨 게인(헤드룸 + ±dB)
+    let outProbe = null;    // 최종 출력 RMS 측정(검증·디버그용)
 
     let pinkBuffer = null;
     let loopBuffer = null;
@@ -1091,6 +1181,12 @@
     let pitchStats = loadJSON(PITCH_STORAGE, { total: 0, correct: 0, streak: 0, byNote: {} });
     let pianoBus = null;
     let pianoNoise = null;
+
+    // DB 상태
+    let dbQ = null;          // { delta }
+    let dbSide = "A";        // 'A' 기준 | 'B' 변화
+    let dbAnswered = false;
+    let dbStats = loadJSON(DB_STORAGE, { total: 0, correct: 0, streak: 0, byDelta: {} });
 
     // meter
     let rafId = null;
@@ -1174,6 +1270,9 @@
       compBus = ctx.createGain(); compBus.gain.value = 0;
       dryBus = ctx.createGain(); dryBus.gain.value = 1;
 
+      // 데시벨 모드 전용 레벨 게인 — 컴프/드라이 두 경로가 모두 여기를 지난다
+      dbGain = ctx.createGain(); dbGain.gain.value = 1;
+
       masterGain = ctx.createGain(); masterGain.gain.value = getMasterLevel();
 
       pianoBus = ctx.createGain(); pianoBus.gain.value = 1;
@@ -1186,19 +1285,25 @@
       limiter.attack.value = 0.001;
       limiter.release.value = 0.05;
 
+      outProbe = ctx.createAnalyser();
+      outProbe.fftSize = 2048;
+      outProbe.smoothingTimeConstant = 0;
+
       eqNode.connect(preGain);
       preGain.connect(inAnalyser);
       inAnalyser.connect(compNode);
       compNode.connect(outAnalyser);
       outAnalyser.connect(makeupGain);
       makeupGain.connect(compBus);
-      compBus.connect(masterGain);
+      compBus.connect(dbGain);
 
       eqNode.connect(dryBus);
-      dryBus.connect(masterGain);
+      dryBus.connect(dbGain);
 
+      dbGain.connect(masterGain);
       masterGain.connect(limiter);
       limiter.connect(ctx.destination);
+      limiter.connect(outProbe);   // 리미터 통과 후 실제 출력을 측정
 
       applyFilters();
       applyRouting();
@@ -1528,6 +1633,19 @@
       const compActive = (S.mode === "comp" && compOn);
       compBus.gain.setTargetAtTime(compActive ? 1 : 0, now, 0.012);
       dryBus.gain.setTargetAtTime(compActive ? 0 : 1, now, 0.012);
+    }
+
+    /* 데시벨 모드 레벨: A = 헤드룸(-7 dB) · B = 헤드룸 + 변화량(±dB)
+       setTargetAtTime으로 부드럽게 넘겨 클릭/팝이 없다 */
+    function dbGainDb() {
+      if (S.mode !== "db") return 0;
+      return DB_HEADROOM_DB + ((dbSide === "B" && dbQ) ? dbQ.delta : 0);
+    }
+
+    function applyDbGain() {
+      if (!ctx || !dbGain) return;
+      const g = Math.pow(10, dbGainDb() / 20);
+      dbGain.gain.setTargetAtTime(g, ctx.currentTime, 0.02);
     }
 
     function applyCompParams() {
@@ -2204,6 +2322,117 @@
     }
 
     /* ══════════════════════════════════════════════
+       데시벨(dB) 레벨 차이 훈련
+       A = 기준 레벨(0 dB, 헤드룸 -7 dB) · B = ±dB 만큼 바뀐 레벨
+    ══════════════════════════════════════════════ */
+    function fmtDb(v) {
+      const n = Math.abs(v) < 1e-9 ? 0 : v;
+      const s = String(Math.round(n * 10) / 10);
+      return (n > 0 ? "+" : "") + s + " dB";
+    }
+
+    function dbStepList() {
+      return DB_STEPS[$("dbLevel").value] || DB_STEPS.basic;
+    }
+
+    function newDbQuestion() {
+      initAudio();
+      const list = dbStepList();
+      let delta = pick(list);
+      if (dbQ && list.length > 1 && delta === dbQ.delta) {
+        delta = list[(list.indexOf(delta) + 1) % list.length];
+      }
+      dbQ = { delta: delta };
+      dbAnswered = false;
+      dbSide = "A";
+      applyDbGain();
+      updateABBtn();
+      renderDbAnswers();
+      setDbFeedback("neutral", "새 문제 — A(기준)와 B를 오가며 레벨 차이를 골라보세요.");
+    }
+
+    function renderDbAnswers() {
+      const grid = $("dbAnswers");
+      grid.innerHTML = "";
+      dbStepList().slice().sort(function (a, b) { return a - b; }).forEach(function (d) {
+        const btn = document.createElement("button");
+        btn.className = "answer-btn";
+        btn.dataset.delta = d;
+        btn.textContent = fmtDb(d);
+        btn.addEventListener("click", function () { handleDbAnswer(d, btn); });
+        grid.appendChild(btn);
+      });
+    }
+
+    function handleDbAnswer(delta, btn) {
+      if (!S.isPlaying) startPlayback();
+      if (dbAnswered || !dbQ) return;
+      dbAnswered = true;
+
+      const target = dbQ.delta;
+      const key = String(target);
+      const ok = (delta === target);
+
+      if (!dbStats.byDelta[key]) dbStats.byDelta[key] = { ok: 0, total: 0 };
+      dbStats.byDelta[key].total += 1;
+      dbStats.total += 1;
+
+      document.querySelectorAll("#dbAnswers .answer-btn").forEach(function (b) {
+        b.disabled = true;
+        if (parseFloat(b.dataset.delta) === target) b.classList.add("correct");
+      });
+
+      if (ok) {
+        dbStats.correct += 1;
+        dbStats.streak += 1;
+        dbStats.byDelta[key].ok += 1;
+        setDbFeedback("good", "정답! B는 A보다 " + fmtDb(target) + " — 다른 값을 눌러도 판정은 한 번만 됩니다.");
+      } else {
+        dbStats.streak = 0;
+        if (btn) btn.classList.add("wrong");
+        setDbFeedback("bad", "오답! 고른 값: " + fmtDb(delta) + " / 정답: " + fmtDb(target));
+      }
+
+      saveJSON(DB_STORAGE, dbStats);
+      renderDbStats();
+      if (CH.active) chOnAnswer(ok);
+    }
+
+    function setDbFeedback(type, msg) {
+      const el = $("dbFeedback");
+      el.className = "feedback" + (type ? " " + type : "");
+      $("dbFeedbackText").textContent = msg;
+    }
+
+    function renderDbStats() {
+      const acc = dbStats.total ? Math.round((dbStats.correct / dbStats.total) * 100) : 0;
+      $("dbAcc").textContent = acc + "%";
+      $("dbStreak").textContent = dbStats.streak;
+      $("dbTotal").textContent = dbStats.total;
+
+      const list = $("dbWeakList");
+      list.innerHTML = "";
+      const keys = Object.keys(dbStats.byDelta || {})
+        .map(function (k) { return parseFloat(k); })
+        .filter(function (n) { return isFinite(n); })
+        .sort(function (a, b) { return a - b; });
+
+      if (!keys.length) {
+        list.innerHTML = '<span style="color:var(--muted);font-size:0.8rem;">아직 기록이 없습니다.</span>';
+        return;
+      }
+      keys.forEach(function (d) {
+        const v = dbStats.byDelta[String(d)] || { ok: 0, total: 0 };
+        const pct = v.total ? Math.round((v.ok / v.total) * 100) : 0;
+        const div = document.createElement("div");
+        div.className = "weak-item";
+        div.innerHTML = "<span>" + fmtDb(d) + "</span><span style=\"color:" +
+          (pct < 60 ? "var(--bad)" : "var(--good)") + "\">" + pct + "% (" + (v.ok || 0) + "/" + (v.total || 0) + ")</span>";
+        list.appendChild(div);
+      });
+    }
+
+    /* ══════════════════════════════════════════════
        챌린지 · 랭킹 (Google Sheets + Apps Script 웹 앱)
     ══════════════════════════════════════════════ */
     const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzhRdgiAXsVBChLkJWva9AjlAOL1e4eWgS3RHwHHEr9IsvyUELu-DY_fqpqcf-irhIBXg/exec";
@@ -2217,13 +2446,15 @@
 
     function chModeValue() {
       const v = $("chMode").value;
-      return (v === "comp") ? "comp" : (v === "pitch" ? "pitch" : "eq");
+      if (v === "comp") return "comp";
+      if (v === "pitch") return "pitch";
+      if (v === "db") return "db";
+      return "eq";
     }
 
     function modeLabel(mode, shortName) {
-      if (mode === "comp") return shortName ? "컴프레서" : "컴프레서(COMP)";
-      if (mode === "pitch") return shortName ? "절대음감" : "절대음감(PITCH)";
-      return shortName ? "주파수" : "주파수(EQ)";
+      const table = shortName ? MODE_LABELS : MODE_LABELS_FULL;
+      return table[mode] || (shortName ? MODE_LABELS.eq : MODE_LABELS_FULL.eq);
     }
 
     function chEsc(s) {
@@ -2233,7 +2464,7 @@
     }
 
     function chSetLock(locked) {
-      ["bandMode", "dirMode", "gainMode", "compType", "compLevel", "pitchScale", "pitchOctave"].forEach(function (id) {
+      ["bandMode", "dirMode", "gainMode", "compType", "compLevel", "pitchScale", "pitchOctave", "dbLevel"].forEach(function (id) {
         $(id).disabled = locked;
       });
       $("chName").disabled = locked;
@@ -2276,6 +2507,7 @@
       setMode(CH.mode);
       if (CH.mode === "eq") newEqQuestion();
       else if (CH.mode === "pitch") { newPitchQuestion(true); updatePitchHint(); }
+      else if (CH.mode === "db") newDbQuestion();
       else newCompQuestion();
       if (CH.mode !== "pitch" && !S.isPlaying) startPlayback();
     }
@@ -2307,6 +2539,7 @@
         if (CH.index >= CH_SIZE) chFinish();
         else if (CH.mode === "eq") newEqQuestion();
         else if (CH.mode === "pitch") newPitchQuestion(true);
+        else if (CH.mode === "db") newDbQuestion();
         else newCompQuestion();
       }, CH.index >= CH_SIZE ? 900 : 1100);
     }
@@ -2409,10 +2642,13 @@
 
     function updateABBtn() {
       const b = $("btnAB");
-      b.classList.remove("eq-active", "comp-active");
+      b.classList.remove("eq-active", "comp-active", "db-active");
       if (S.mode === "eq") {
         b.textContent = eqEnabled ? "EQ: ON" : "BYPASS (원음)";
         if (eqEnabled) b.classList.add("eq-active");
+      } else if (S.mode === "db") {
+        b.textContent = (dbSide === "A") ? "듣기: A · 기준" : "듣기: B · 변화";
+        if (dbSide === "B") b.classList.add("db-active");
       } else {
         if (compQ && compQ.type === "presence") {
           b.textContent = "듣기: " + currentSideLabel();
@@ -2427,6 +2663,11 @@
       if (S.mode === "eq") {
         eqEnabled = !eqEnabled;
         applyFilters();
+      } else if (S.mode === "db") {
+        if (!dbQ) newDbQuestion();
+        dbSide = (dbSide === "A") ? "B" : "A";
+        applyDbGain();
+        if (!S.isPlaying) startPlayback();
       } else {
         compOn = !compOn;
         applyRouting();
@@ -2441,10 +2682,12 @@
       $("tabEq").classList.toggle("active", mode === "eq");
       $("tabComp").classList.toggle("active", mode === "comp");
       $("tabPitch").classList.toggle("active", mode === "pitch");
+      $("tabDb").classList.toggle("active", mode === "db");
       $("tabChallenge").classList.toggle("active", mode === "challenge");
       $("panelEq").classList.toggle("panel-hidden", mode !== "eq");
       $("panelComp").classList.toggle("panel-hidden", mode !== "comp");
       $("panelPitch").classList.toggle("panel-hidden", mode !== "pitch");
+      $("panelDb").classList.toggle("panel-hidden", mode !== "db");
       $("panelChallenge").classList.toggle("panel-hidden", mode !== "challenge");
       $("stageCard").classList.toggle("panel-hidden", mode === "challenge");
       $("sourceRow").classList.toggle("panel-hidden", mode === "pitch");
@@ -2468,8 +2711,15 @@
         if (!compQ) newCompQuestion();
         else { applyCompParams(); applyRouting(); }
       }
+      if (mode === "db") {
+        if (!dbQ) newDbQuestion();
+        else { applyDbGain(); renderDbAnswers(); }
+        renderDbStats();
+      }
       if (mode === "challenge") chLoad();
       applyFilters();
+      applyRouting();
+      applyDbGain();
       updateABBtn();
       updateMeter();
       updateSourceNote();
@@ -2573,6 +2823,7 @@
       if (CH.active) return;
       if (S.mode === "eq") newEqQuestion();
       else if (S.mode === "pitch") newPitchQuestion(true);
+      else if (S.mode === "db") newDbQuestion();
       else newCompQuestion();
       if (!S.isPlaying && S.mode !== "pitch") startPlayback();
     });
@@ -2624,6 +2875,7 @@
     $("tabEq").addEventListener("click", function () { setMode("eq"); });
     $("tabComp").addEventListener("click", function () { setMode("comp"); });
     $("tabPitch").addEventListener("click", function () { setMode("pitch"); });
+    $("tabDb").addEventListener("click", function () { setMode("db"); });
     $("tabChallenge").addEventListener("click", function () { if (!CH.active) setMode("challenge"); });
 
     $("btnPitchPlay").addEventListener("click", function () {
@@ -2651,6 +2903,15 @@
       saveJSON(PITCH_STORAGE, pitchStats);
       renderPitchStats();
       setPitchFeedback("neutral", "음별 정답률 기록을 초기화했습니다.");
+    });
+
+    $("dbLevel").addEventListener("change", function () { newDbQuestion(); });
+
+    $("btnDbReset").addEventListener("click", function () {
+      dbStats = { total: 0, correct: 0, streak: 0, byDelta: {} };
+      saveJSON(DB_STORAGE, dbStats);
+      renderDbStats();
+      setDbFeedback("neutral", "dB별 정답률 기록을 초기화했습니다.");
     });
 
     $("chStart").addEventListener("click", chStart);
@@ -2695,6 +2956,8 @@
     renderCompStats();
     renderPianoKeyboard();
     renderPitchStats();
+    renderDbStats();
+    renderDbAnswers();
     newEqQuestion();
     updateABBtn();
     updateSourceNote();
@@ -2702,6 +2965,29 @@
       const savedNick = localStorage.getItem(CH_NAME_KEY);
       if (savedNick) $("chName").value = savedNick;
     } catch (e) {}
+
+    /* 검증·디버그용: 리미터 통과 후 실제 출력 RMS(dBFS)를 읽는다 (화면 표시 없음) */
+    function probeRms() {
+      if (!outProbe) return 0;
+      const buf = new Float32Array(outProbe.fftSize);
+      outProbe.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      return Math.sqrt(sum / buf.length);
+    }
+    window.__trainerProbe = {
+      outRms: probeRms,
+      outDb: function () { return 20 * Math.log10(probeRms() + 1e-12); },
+      state: function () {
+        return {
+          mode: S.mode,
+          side: dbSide,
+          delta: dbQ ? dbQ.delta : null,
+          playing: S.isPlaying,
+          challenge: CH.active
+        };
+      }
+    };
   })();
   </script>
 </body>
