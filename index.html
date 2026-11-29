@@ -1478,7 +1478,8 @@
       updateABBtn();
       renderCompAnswers();
       updateMeter();
-      setCompFeedback("neutral", "새 문제 — " + COMP_TYPE_LABEL[type] + ". 들어보고 골라보세요.");
+      const srcHint = (S.sourceId === "pink") ? " · 핑크 노이즈는 변화가 일정해 차이를 듣기 어려우니 ‘무료 내장 트랙’을 권장" : "";
+      setCompFeedback("neutral", "새 문제 — " + COMP_TYPE_LABEL[type] + ". 들어보고 골라보세요" + srcHint);
       updateMakeup();
     }
 
